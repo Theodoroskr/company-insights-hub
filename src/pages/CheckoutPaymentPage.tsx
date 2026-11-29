@@ -127,7 +127,7 @@ export default function CheckoutPaymentPage() {
         id: orderId,
         tenant_id: tenant?.id ?? null,
         order_ref: orderRef,
-        status: method === 'card' ? 'paid' : 'pending',
+        status: 'pending', // server always stores new orders as pending
         subtotal,
         vat_amount: vatAmount,
         total,
@@ -216,6 +216,10 @@ export default function CheckoutPaymentPage() {
         }
       }
 
+      // Fulfilment only starts for orders settled server-side (credit/on-account).
+      // Card orders stay pending until a verified payment confirmation arrives.
+      const settled = method !== 'card';
+      if (settled) {
       // Submit to API4All immediately after order creation
       try {
         await supabase.functions.invoke('create-api4all-order', {
@@ -249,6 +253,8 @@ export default function CheckoutPaymentPage() {
         ids.forEach((id) => { supabase.functions.invoke('complyadvantage-screen', { body: { order_item_id: id } }); });
       } catch (scrErr) {
         console.warn('Screening start failed (will retry):', scrErr);
+      }
+
       }
 
       // Store success info for confirmation page
