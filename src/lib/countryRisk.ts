@@ -16,11 +16,11 @@ export interface CountryRisk {
 }
 
 export const SOURCES = {
-  fatf: { name: 'FATF public statements', date: '30 Oct 2026', url: 'https://www.fatf-gafi.org/en/topics/high-risk-and-other-monitored-jurisdictions.html' },
-  eu: { name: 'EU Delegated Regulation 2016/1675 (as amended by 2026/83)', date: '29 Jan 2026', url: 'https://eur-lex.europa.eu/eli/reg_del/2016/1675' },
-  sanctions: { name: 'EU Sanctions Map, UN Security Council, US OFAC', date: '29 Nov 2026', url: 'https://www.sanctionsmap.eu/' },
-  basel: { name: 'Basel AML Index 2025 (Public Edition)', date: 'Dec 2025', url: 'https://index.baselgovernance.org/ranking', total: 177 },
-  cpi: { name: 'Transparency International CPI 2025', date: 'Feb 2026', url: 'https://www.transparency.org/en/cpi/2025', total: 182 },
+  fatf: { name: 'FATF public statements', short: 'FATF', date: '30 Oct 2026', url: 'https://www.fatf-gafi.org/en/topics/high-risk-and-other-monitored-jurisdictions.html' },
+  eu: { name: 'EU Delegated Regulation 2016/1675 (as amended by 2026/83)', short: 'EU high-risk list', date: '29 Jan 2026', url: 'https://eur-lex.europa.eu/eli/reg_del/2016/1675' },
+  sanctions: { name: 'EU Sanctions Map, UN Security Council, US OFAC', short: 'Sanctions lists', date: '29 Nov 2026', url: 'https://www.sanctionsmap.eu/' },
+  basel: { name: 'Basel AML Index 2025 (Public Edition)', short: 'Basel AML Index', date: 'Dec 2025', url: 'https://index.baselgovernance.org/ranking', total: 177 },
+  cpi: { name: 'Transparency International CPI 2025', short: 'CPI', date: 'Feb 2026', url: 'https://www.transparency.org/en/cpi/2025', total: 182 },
 } as const;
 
 export const COUNTRY_RISK: Record<string, CountryRisk> = {

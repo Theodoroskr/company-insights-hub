@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useParams, Navigate } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
-import { ArrowLeft, Briefcase, FileText, ShieldCheck, TrendingUp, Globe, AlertTriangle, Check, ExternalLink } from 'lucide-react';
+import { ArrowLeft, Briefcase, FileText, ShieldCheck, TrendingUp, Globe, AlertTriangle, Check, ExternalLink, Info } from 'lucide-react';
 import PageLayout from '../components/layout/PageLayout';
 import CountryFlag from '../components/ui/CountryFlag';
 import CoverageTierBadge from '../components/ui/CoverageTierBadge';
@@ -132,16 +132,16 @@ export default function CountryDashboardPage() {
       </section>
 
       {/* RISK BREAKDOWN */}
-      <section className="pt-8 pb-10 px-4" style={{ backgroundColor: '#fff' }}>
+      <section className="pt-6 pb-8 px-4" style={{ backgroundColor: '#fff' }}>
         <div className="max-w-6xl mx-auto">
           <div>
             <div>
-              <h2 className="text-2xl font-bold mb-2" style={{ color: 'var(--text-heading)' }}>Risk profile</h2>
-              <p className="text-sm mb-4" style={{ color: 'var(--text-muted)' }}>
+              <h2 className="text-xl font-bold mb-1" style={{ color: 'var(--text-heading)' }}>Risk profile</h2>
+              <p className="text-sm mb-3" style={{ color: 'var(--text-muted)' }}>
                 Taken from official lists and independent public indices. Each value shows its source and date.
               </p>
               {risk ? (
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-2">
                   <RiskRow
                     label="FATF status"
                     value={risk.fatf === 'black' ? 'High-risk — call for action ("black list")' : risk.fatf === 'grey' ? 'Under increased monitoring ("grey list")' : 'Not listed'}
@@ -317,22 +317,21 @@ const LEVEL_STYLE: Record<Level, { bg: string; fg: string; label: string }> = {
 
 function RiskRow({ label, value, note, level, source }: {
   label: string; value: string; note?: string; level: Level | null;
-  source: { name: string; date: string; url: string };
+  source: { name: string; short?: string; date: string; url: string; total?: number };
 }) {
   const st = level ? LEVEL_STYLE[level] : null;
   return (
-    <div className="rounded-lg p-3 grid grid-cols-[1fr_auto] gap-2" style={{ border: '1px solid var(--bg-border)', backgroundColor: 'var(--bg-subtle)' }}>
-      <div className="min-w-0">
-        <div className="text-[11px] uppercase tracking-wider font-semibold" style={{ color: 'var(--text-muted)' }}>{label}</div>
-        <div className="text-[13px] font-semibold mt-0.5 leading-snug tabular-nums" style={{ color: 'var(--text-heading)' }}>{value}</div>
-        {note && <div className="text-[11px] leading-snug mt-0.5" style={{ color: 'var(--text-muted)' }}>{note}</div>}
-        <a href={source.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[11px] leading-snug mt-1 hover:underline" style={{ color: 'var(--flag-accent)' }}>
-          Source: {source.name} · {source.date} <ExternalLink className="w-3 h-3" />
-        </a>
-      </div>
+    <div className="relative rounded-lg p-2.5 flex flex-col gap-1 min-w-0" style={{ border: '1px solid var(--bg-border)', backgroundColor: 'var(--bg-subtle)' }}>
       {st && (
-        <span className="self-start text-[11px] font-semibold px-2 py-0.5 rounded-full" style={{ backgroundColor: st.bg, color: st.fg }}>{st.label}</span>
+        <span className="absolute top-2 right-2 text-[10px] font-semibold px-1.5 py-0.5 rounded-full" style={{ backgroundColor: st.bg, color: st.fg }}>{st.label}</span>
       )}
+      <div className="text-[10px] uppercase tracking-wider font-semibold pr-10" style={{ color: 'var(--text-muted)' }}>{label}</div>
+      <div className="text-[13px] font-semibold leading-snug tabular-nums" style={{ color: 'var(--text-heading)' }}>{value}</div>
+      <a href={source.url} target="_blank" rel="noopener noreferrer" className="mt-auto inline-flex items-center gap-1 text-[10px] leading-snug hover:underline" style={{ color: 'var(--flag-accent)' }}>
+        <span className="truncate">{source.short ?? source.name} · {source.date}</span>
+        <ExternalLink className="w-2.5 h-2.5 flex-shrink-0" />
+        {note && <span title={note} className="inline-flex flex-shrink-0"><Info className="w-3 h-3 opacity-60" /></span>}
+      </a>
     </div>
   );
 }
