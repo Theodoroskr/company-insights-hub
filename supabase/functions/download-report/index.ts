@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { renderStructuredReport } from './reportLayout.ts';
 import { PDFDocument, StandardFonts, rgb, type PDFPage, type PDFFont } from 'https://esm.sh/pdf-lib@1.17.1';
 
 const corsHeaders = {
@@ -150,35 +151,8 @@ async function buildJsonReportPdf(
   disclaimer: string,
   details: { companyName: string; productName: string; registrationNumber: string | null; meta: string },
 ): Promise<Uint8Array> {
-  const content = await PDFDocument.create();
-  const mono = await content.embedFont(StandardFonts.Courier);
-  const pageSize: [number, number] = [595.28, 841.89];
-  const margin = 48;
-  const lineHeight = 10;
-  const maxChars = 96;
-  const safeJson = JSON.stringify(rawData ?? {}, null, 2)
-    .normalize('NFKD')
-    .replace(/[^\x20-\x7E\n]/g, '?');
-  const lines: string[] = [];
-  for (const sourceLine of safeJson.split('\n')) {
-    if (!sourceLine.length) {
-      lines.push('');
-      continue;
-    }
-    for (let i = 0; i < sourceLine.length; i += maxChars) lines.push(sourceLine.slice(i, i + maxChars));
-  }
-
-  let page = content.addPage(pageSize);
-  let y = page.getHeight() - margin;
-  for (const line of lines) {
-    if (y < margin) {
-      page = content.addPage(pageSize);
-      y = page.getHeight() - margin;
-    }
-    page.drawText(line, { x: margin, y, size: 7, font: mono, color: rgb(0.18, 0.21, 0.27) });
-    y -= lineHeight;
-  }
-  return brandReportPdf(await content.save(), disclaimer, details);
+  const body = await renderStructuredReport(rawData, details.productName, details.meta);
+  return brandReportPdf(body, disclaimer, details);
 }
 
 Deno.serve(async (req) => {
