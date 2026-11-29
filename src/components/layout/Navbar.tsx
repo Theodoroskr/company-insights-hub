@@ -1,7 +1,7 @@
 import { getTenantLocale } from '@/lib/tenantConfig';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Menu, X, ChevronDown, User, LogOut, Settings, Package, Download, ShoppingCart, Search, Loader2 } from 'lucide-react';
+import { Menu, X, ChevronDown, User, LogOut, Settings, Package, Download, ShoppingCart, Search, Loader2, Building2, FileText } from 'lucide-react';
 import { ProductIcon } from '../ui/ProductIcon';
 import { useTenant } from '../../lib/tenant';
 import { useCertificateCountries, certificatesAvailableFor } from '../../lib/certificateAvailability';
@@ -165,7 +165,7 @@ function NavbarSearch({ tenantId }: { tenantId: string }) {
               onMouseOver={(e) => (e.currentTarget.style.backgroundColor = 'var(--bg-surface)')}
               onMouseOut={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
             >
-              <span className="text-base">🏢</span>
+              <Building2 className="w-4 h-4 shrink-0" style={{ color: 'var(--text-muted)' }} aria-hidden />
               <div className="flex-1 min-w-0">
                 <p className="font-medium truncate" style={{ color: 'var(--text-heading)' }}>
                   {r.name}
@@ -786,7 +786,7 @@ function MobileMenu({
                   className={mobileLinkClass}
                   style={{ color: 'var(--text-body)' }}
                 >
-                  <span className="text-sm">📋</span>
+                  <FileText className="w-4 h-4 shrink-0" aria-hidden />
                   <span className="truncate">{p.name}</span>
                 </Link>
               ))}
@@ -805,7 +805,7 @@ function MobileMenu({
           {/* Certificates accordion */}
           {mobileCertsOn && (<MobileAccordion title="Cyprus Certificates">
             <Link to="/certificates" onClick={onClose} className={mobileLinkClass} style={{ color: 'var(--text-body)' }}>
-              <span className="text-sm">🏢</span> Company Certificates
+              <Building2 className="w-4 h-4 shrink-0" aria-hidden /> Company Certificates
             </Link>
             <Link to="/certificates?entity=business_name" onClick={onClose} className={mobileLinkClass} style={{ color: 'var(--text-body)' }}>
               <span className="text-sm">💼</span> Business Name Certificates

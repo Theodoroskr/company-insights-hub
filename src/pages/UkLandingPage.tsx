@@ -89,7 +89,7 @@ export default function UkLandingPage() {
       </Helmet>
 
       <section className="relative isolate">
-        <div className="hero-mesh" aria-hidden="true"><div className="hero-mesh-blob" /></div>
+        <div className="hero-mesh" aria-hidden="true" />
         <div className="relative max-w-5xl mx-auto px-4 py-16 sm:py-20 text-center">
           <p className="text-sm font-semibold uppercase tracking-wider mb-3" style={{ color: 'hsl(var(--primary-foreground) / 0.7)' }}>United Kingdom</p>
           <h1 className="text-3xl sm:text-5xl font-bold mb-4" style={{ color: 'hsl(var(--primary-foreground))' }}>UK Company Reports</h1>

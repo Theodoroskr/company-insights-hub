@@ -461,7 +461,7 @@ export default function OrderReportModal({
               </div>
             ) : (
               <p className="text-xs rounded-md border p-2.5" style={{ borderColor: 'var(--bg-border)', color: 'var(--text-muted)' }}>
-                📋 No archived copy yet — a fresh investigation will be carried out ({URGENT_LABEL}).
+                No archived copy yet — a fresh investigation will be carried out ({URGENT_LABEL}).
               </p>
             )}
           </div>

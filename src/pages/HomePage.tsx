@@ -1,14 +1,14 @@
 import React, { useEffect, useRef, useState as useStateReact } from 'react';
 import { Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
-import { Shield, Database, Zap, Globe, Lock, FileCheck, BadgeCheck, Briefcase, FileText, Map as MapIcon } from 'lucide-react';
+import { Shield, Database, Zap, Globe, Lock, FileCheck, BadgeCheck, Briefcase, FileText, Map as MapIcon, Building2, Users, Search, ClipboardList, Mail } from 'lucide-react';
 import { ProductIcon } from '../components/ui/ProductIcon';
 import PageLayout from '../components/layout/PageLayout';
 import SearchWidget from '../components/search/SearchWidget';
 import LoadingSkeleton from '../components/ui/LoadingSkeleton';
 import PriceDisplay from '../components/ui/PriceDisplay';
 import WorldCoverageMap from '../components/global/WorldCoverageMap';
-import LiveActivityTicker from '../components/global/LiveActivityTicker';
+import RegistryStatusBar from '../components/global/RegistryStatusBar';
 import { useTenant } from '../lib/tenant';
 import { useCountries } from '../lib/countries';
 import { getTenantHero } from '../lib/tenantConfig';
@@ -16,14 +16,6 @@ import { supabase } from '../lib/supabase';
 import type { Product } from '../types/database';
 import { useState } from 'react';
 
-const PRODUCT_TYPE_ICONS: Record<string, string> = {
-  structure:   '📋',
-  kyb:         '🔍',
-  certificate: '📄',
-  monitoring:  '👁',
-  extract:     '💳',
-  credit:      '📊',
-};
 
 const TRUST_BADGES = [
   { icon: <Shield className="w-5 h-5" />, text: 'Secure payments via Stripe' },
@@ -106,22 +98,15 @@ export default function HomePage() {
       </Helmet>
 
       {/* ═══════════════════════════════════════════════════
-          SECTION 1 — HERO (animated gradient mesh)
+          SECTION 1 — HERO (solid institutional navy)
       ═══════════════════════════════════════════════════ */}
       <section className="relative z-20 isolate px-4 pt-24 pb-28 md:pt-32 md:pb-36">
         {/* Animated mesh background — clipped in its own layer so dropdowns can overflow */}
         <div className="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden>
           <div className="hero-mesh">
-            <div className="hero-mesh-blob" />
             <div className="hero-grid-overlay" />
             {isGlobal && <div className="hero-world-map" />}
-            <div className="hero-noise" />
           </div>
-          {/* Bottom fade into page */}
-          <div
-            className="absolute bottom-0 left-0 right-0 h-32"
-            style={{ background: 'linear-gradient(to bottom, transparent, #ffffff)' }}
-          />
         </div>
 
         <div className="relative z-10 max-w-5xl mx-auto text-center">
@@ -141,10 +126,7 @@ export default function HomePage() {
                   border: '1px solid rgba(255,255,255,0.14)',
                 }}
               >
-                <span
-                  className="w-1.5 h-1.5 rounded-full"
-                  style={{ background: '#38BDF8', boxShadow: '0 0 12px #38BDF8' }}
-                />
+                <span className="w-1.5 h-1.5 rounded-full" style={{ background: 'var(--status-active)' }} />
                 {hero.badge ?? 'Company intelligence · 200+ countries'}
               </div>
 
@@ -158,10 +140,7 @@ export default function HomePage() {
                   animationDelay: '80ms',
                 }}
               >
-                <span style={{ color: '#ffffff' }}>{hero.h1.split(' ').slice(0, -2).join(' ')} </span>
-                <span className="hero-headline-gradient">
-                  {hero.h1.split(' ').slice(-2).join(' ')}
-                </span>
+                <span style={{ color: '#ffffff' }}>{hero.h1}</span>
               </h1>
 
               {/* Subtitle */}
@@ -179,21 +158,12 @@ export default function HomePage() {
             className="relative z-30 mx-auto max-w-3xl animate-fade-in-up"
             style={{ animationDelay: '240ms' }}
           >
-            {/* Glow */}
             <div
-              aria-hidden
-              className="absolute -inset-4 rounded-2xl pointer-events-none"
-              style={{
-                background: 'radial-gradient(60% 80% at 50% 50%, rgba(56,189,248,0.25), transparent 70%)',
-                filter: 'blur(18px)',
-              }}
-            />
-            <div
-              className="relative z-30 rounded-2xl p-2 backdrop-blur-xl"
+              className="relative z-30 rounded-lg p-1.5"
               style={{
                 background: 'rgba(255,255,255,0.06)',
                 border: '1px solid rgba(255,255,255,0.14)',
-                boxShadow: '0 24px 60px -20px rgba(0,0,0,0.55)',
+                boxShadow: '0 12px 32px -16px rgba(0,0,0,0.45)',
               }}
             >
               <SearchWidget size="hero" isGlobal={isGlobal} />
@@ -212,7 +182,7 @@ export default function HomePage() {
       </section>
 
       {/* Live activity ticker — ICW only */}
-      {isGlobal && countries.length > 0 && <LiveActivityTicker countries={countries} />}
+      {isGlobal && countries.length > 0 && <RegistryStatusBar countries={countries} />}
       <section
         ref={trustRef}
         className="py-10 px-4"
@@ -417,7 +387,7 @@ export default function HomePage() {
 
           {/* ── Reports sub-section ── */}
           <h3 className="text-xl font-bold mb-5 flex items-center gap-2" style={{ color: 'var(--text-heading)' }}>
-            <span>📊</span> Company Reports
+            <FileText className="w-5 h-5" style={{ color: 'var(--brand-primary)' }} aria-hidden /> Company Reports
           </h3>
 
           {productsLoading ? (
@@ -450,26 +420,26 @@ export default function HomePage() {
           {!isGlobal && (
             <>
               <h3 className="text-xl font-bold mb-5 flex items-center gap-2" style={{ color: 'var(--text-heading)' }}>
-                <span>📄</span> Official Certificates
+                <FileCheck className="w-5 h-5" style={{ color: 'var(--brand-primary)' }} aria-hidden /> Official Certificates
               </h3>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
                 {[
                   {
-                    icon: '🏢',
+                    icon: <Building2 className="w-7 h-7" aria-hidden />,
                     title: 'Company Certificates',
                     desc: 'Good Standing, Incorporation, Directors & Secretary, Shareholders, and 12+ more for Cyprus limited companies.',
                     count: '17 certificates',
                     link: '/certificates?entity=company',
                   },
                   {
-                    icon: '💼',
+                    icon: <Briefcase className="w-7 h-7" aria-hidden />,
                     title: 'Business Name Certificates',
                     desc: 'Registration, Good Standing, Address, Owner/Proprietor, and more for registered business names.',
                     count: '6 certificates',
                     link: '/certificates?entity=business_name',
                   },
                   {
-                    icon: '👥',
+                    icon: <Users className="w-7 h-7" aria-hidden />,
                     title: 'Partnership Certificates',
                     desc: 'Registration, Good Standing, Partners, Address, and more for registered partnerships.',
                     count: '6 certificates',
@@ -485,7 +455,7 @@ export default function HomePage() {
                       borderColor: 'var(--bg-border)',
                     }}
                   >
-                    <div className="text-3xl mb-3">{icon}</div>
+                    <div className="mb-3" style={{ color: 'var(--brand-primary)' }}>{icon}</div>
                     <h4 className="text-lg font-bold mb-2" style={{ color: 'var(--text-heading)' }}>
                       {title}
                     </h4>
@@ -542,19 +512,19 @@ export default function HomePage() {
             {[
               {
                 step: '1',
-                icon: '🔍',
+                icon: <Search className="w-6 h-6" aria-hidden />,
                 title: 'Search',
                 desc: 'Find any company by name or registration number in our global database',
               },
               {
                 step: '2',
-                icon: '📋',
+                icon: <ClipboardList className="w-6 h-6" aria-hidden />,
                 title: 'Order',
                 desc: 'Choose your report type and complete secure checkout in minutes',
               },
               {
                 step: '3',
-                icon: '📧',
+                icon: <Mail className="w-6 h-6" aria-hidden />,
                 title: 'Receive',
                 desc: 'Get your report delivered instantly or within the stated SLA to your email',
               },
@@ -562,8 +532,8 @@ export default function HomePage() {
               <div key={step} className="flex flex-col items-center gap-4">
                 <div className="relative">
                   <div
-                    className="w-16 h-16 rounded-full flex items-center justify-center text-2xl shadow-md"
-                    style={{ backgroundColor: '#fff', border: '2px solid var(--bg-border)' }}
+                    className="w-16 h-16 rounded-full flex items-center justify-center"
+                    style={{ backgroundColor: '#fff', border: '1px solid var(--bg-border)', color: 'var(--brand-primary)' }}
                   >
                     {icon}
                   </div>

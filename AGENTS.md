@@ -22,3 +22,4 @@ Technical rules for this project.
 - Admin Order Status shares `orders` access; delivery comes from reports/screening, not payment.
 - Checkout persists orders and all lines atomically via `create_checkout_order`; derive ownership only from `auth.uid()` so guests need no parent-order SELECT.
 - Search scope uses `src/lib/searchCountries.ts` and URL country codes; country tenants override scope to avoid silent fallback searches.
+- Customer-facing UI uses Lucide icons, never emoji glyphs, and solid navy heroes without gradient/mesh/glow effects; homepage trust strip (RegistryStatusBar) shows only figures derived from real data — keeps an institutional, non-template look.

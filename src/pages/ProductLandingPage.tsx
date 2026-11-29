@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { priceProduct } from '../lib/pricing';
 import { formatDelivery } from '../lib/delivery';
 import { useSearchParams, useNavigate } from 'react-router-dom';
-import { ChevronDown, ChevronUp, CheckCircle2 } from 'lucide-react';
+import { ChevronDown, ChevronUp, CheckCircle2, ClipboardList } from 'lucide-react';
 import { Helmet } from 'react-helmet-async';
 import PageLayout from '../components/layout/PageLayout';
 import OrderReportModal from '../components/orders/OrderReportModal';
@@ -321,7 +321,7 @@ export default function ProductLandingPage() {
                 className="w-12 h-12 rounded-xl flex items-center justify-center text-2xl"
                 style={{ backgroundColor: 'var(--bg-subtle)' }}
               >
-                📋
+                <ClipboardList className="w-6 h-6" style={{ color: 'var(--brand-primary)' }} aria-hidden />
               </div>
 
               {/* Name */}
@@ -357,11 +357,11 @@ export default function ProductLandingPage() {
               {dbProduct && (
                 <ul className="mt-4 space-y-1.5 text-sm" style={{ color: 'var(--text-body)' }}>
                   <li>
-                    {dbProduct.is_instant ? '⚡' : '🕐'} Delivery:{' '}
+                    Delivery:{' '}
                     <strong>{formatDelivery(dbProduct.delivery_sla_hours, dbProduct.is_instant)}</strong>
                   </li>
                   <li>
-                    🌍 Coverage:{' '}
+                    Coverage:{' '}
                     <strong>{dbProduct.country_scope === 'global' ? 'Companies in any country' : 'Selected countries'}</strong>
                   </li>
                 </ul>

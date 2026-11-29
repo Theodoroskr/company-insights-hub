@@ -7,7 +7,7 @@ import { priceProduct, formatEur } from '../lib/pricing';
 import { regionalCatalogue } from '../lib/regionalPricing';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
-import { Check, ShoppingCart, Lock, ShieldCheck, Printer } from 'lucide-react';
+import { Check, ShoppingCart, Lock, ShieldCheck, Printer, User as UserIcon, Building2, FileCheck } from 'lucide-react';
 import PageLayout from '../components/layout/PageLayout';
 import StatusBadge from '../components/ui/StatusBadge';
 import GatedContent from '../components/ui/GatedContent';
@@ -64,14 +64,6 @@ function maskName(fullName: string): string {
   }).join(' ');
 }
 
-const PRODUCT_ICONS: Record<string, string> = {
-  structure: '📋',
-  kyb: '🔍',
-  certificate: '📄',
-  monitoring: '👁️',
-  extract: '💳',
-  credit: '📊',
-};
 
 // ── Sub-components ────────────────────────────────────────────
 
@@ -137,7 +129,7 @@ function PersonRow({
       }`}
       style={{ borderColor: 'var(--bg-border)' }}
     >
-      <span className="text-base" style={{ color: 'var(--text-muted)' }}>👤</span>
+      <UserIcon className="w-4 h-4 shrink-0" style={{ color: 'var(--text-muted)' }} aria-hidden />
       <span
         className="text-sm font-medium flex-1"
         style={{ color: clickable ? 'var(--brand-primary)' : 'var(--text-body)' }}
@@ -197,14 +189,14 @@ function ProductOrderRow({
           className="text-xs shrink-0"
           style={{ color: product.is_instant ? 'var(--status-active)' : 'var(--text-muted)' }}
         >
-          {product.is_instant ? '⚡ Instant' : formatDelivery(product.delivery_sla_hours)}
+          {product.is_instant ? 'Instant' : formatDelivery(product.delivery_sla_hours)}
         </span>
       </div>
       {availability && availability.kind !== 'instant' && (
         <div className="mt-1 text-xs" style={{ color: availability.kind === 'archive' ? 'var(--status-active)' : 'var(--text-muted)' }}>
           {availability.kind === 'archive'
-            ? `⚡ Instant copy available · last investigated ${formatArchiveDate(availability.date)}`
-            : `📋 On update · ${URGENT_LABEL}`}
+            ? `Instant copy available · last investigated ${formatArchiveDate(availability.date)}`
+            : `On update · ${URGENT_LABEL}`}
         </div>
       )}
 
@@ -392,7 +384,7 @@ function CertificateMultiSelect({
                 {isSelected && <Check className="w-3 h-3 text-white" />}
               </div>
               <span className="text-xs font-medium flex-1" style={{ color: 'var(--text-heading)' }}>
-                📄 {product.name}
+                {product.name}
               </span>
               <span className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
                 €{Number(product.base_price).toFixed(0)}{Number(product.service_fee ?? 0) > 0 ? ` + €${Number(product.service_fee).toFixed(0)}` : ''}
@@ -759,7 +751,7 @@ export default function CompanyProfilePage() {
     return (
       <PageLayout>
         <div className="max-w-2xl mx-auto px-4 py-20 text-center">
-          <div className="text-6xl mb-6">🏢</div>
+          <Building2 className="w-14 h-14 mx-auto mb-6" style={{ color: 'var(--text-muted)' }} aria-hidden />
           <h1 className="text-2xl font-bold mb-3" style={{ color: 'var(--text-heading)' }}>
             Company not found
           </h1>
@@ -961,8 +953,8 @@ export default function CompanyProfilePage() {
                 className="flex flex-wrap gap-4 text-sm"
                 style={{ color: 'var(--text-muted)' }}
               >
-                {company.reg_no && <span>📋 Reg: {company.reg_no}</span>}
-                {company.legal_form && <span>⚖️ {company.legal_form}</span>}
+                {company.reg_no && <span>Reg. No. <span className="font-mono tabular-nums" style={{ color: 'var(--text-heading)' }}>{company.reg_no}</span></span>}
+                {company.legal_form && <span>{company.legal_form}</span>}
                 {countryInfo && (
                   <span>
                     {countryInfo.flag_emoji} {countryInfo.name}
@@ -1521,7 +1513,7 @@ export default function CompanyProfilePage() {
               ) : (
                 <SectionCard>
                   <div className="text-center py-8">
-                    <p className="text-3xl mb-3">🔒</p>
+                    <Lock className="w-8 h-8 mx-auto mb-3" style={{ color: 'var(--text-muted)' }} aria-hidden />
                     <h3 className="font-semibold text-lg mb-2" style={{ color: 'var(--text-heading)' }}>
                       Compliance & AML screening
                     </h3>
@@ -1594,7 +1586,7 @@ export default function CompanyProfilePage() {
                       className="inline-block text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-full mb-3"
                       style={{ backgroundColor: 'rgba(255,255,255,0.2)', color: '#fff' }}
                     >
-                      ⭐ Most Popular
+                      Most Popular
                     </span>
 
                     <h3 className="text-lg font-bold text-white leading-tight">
@@ -1618,7 +1610,7 @@ export default function CompanyProfilePage() {
                     <div className="mt-4 flex items-baseline gap-2">
                       <span className="text-2xl font-bold text-white">€{price.toFixed(0)}</span>
                       <span className="text-xs" style={{ color: 'rgba(255,255,255,0.7)' }}>
-                        + VAT · {heroProduct.is_instant ? '⚡ Instant' : `Delivered in ${formatDelivery(heroProduct.delivery_sla_hours)}`}
+                        + VAT · {heroProduct.is_instant ? 'Instant delivery' : `Delivered in ${formatDelivery(heroProduct.delivery_sla_hours)}`}
                       </span>
                     </div>
 
@@ -1646,7 +1638,7 @@ export default function CompanyProfilePage() {
                         className="flex items-center justify-center gap-1.5 mt-2.5 text-xs font-medium hover:underline"
                         style={{ color: 'rgba(255,255,255,0.85)' }}
                       >
-                        📄 View Example Report
+                        View Example Report
                       </a>
                     )}
 
@@ -1716,7 +1708,7 @@ export default function CompanyProfilePage() {
                       borderRadius: '8px',
                     }}
                   >
-                    <div className="text-2xl mb-2">📄</div>
+                    <FileCheck className="w-6 h-6 mb-2" style={{ color: 'var(--brand-primary)' }} aria-hidden />
                     <h2 className="font-semibold" style={{ color: 'var(--text-heading)' }}>
                       Order Official Certificates
                     </h2>
@@ -1768,7 +1760,7 @@ export default function CompanyProfilePage() {
                     className="text-sm font-medium hover:underline mt-1 inline-block"
                     style={{ color: 'var(--brand-accent)' }}
                   >
-                    📄 Download sample report
+                    Download sample report
                   </a>
                 </div>
               )}

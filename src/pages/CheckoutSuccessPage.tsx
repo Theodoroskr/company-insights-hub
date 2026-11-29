@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
-import { CheckCircle } from 'lucide-react';
+import { CheckCircle, CreditCard, Sparkles, Mail, ClipboardList, Calendar, Zap, Clock, User as UserIcon } from 'lucide-react';
 import PageLayout from '../components/layout/PageLayout';
 import { useTenant } from '../lib/tenant';
 import { formatDelivery, expectedDeliveryDate } from '../lib/delivery';
@@ -76,7 +76,7 @@ export default function CheckoutSuccessPage() {
             <>
               {bundles.map((b) => (
                 <div className="flex gap-3" key={b.name}>
-                  <span>💳</span>
+                  <CreditCard className="w-4 h-4 shrink-0" aria-hidden />
                   <span style={{ color: 'var(--text-body)' }}>
                     <strong>{b.name} credit bundle</strong> — {eur(b.pay + b.bonus)} added
                     {b.bonus > 0 && <> ({eur(b.pay)} + {eur(b.bonus)} bonus)</>}
@@ -84,13 +84,13 @@ export default function CheckoutSuccessPage() {
                 </div>
               ))}
               <div className="flex gap-3">
-                <span>✨</span>
+                <Sparkles className="w-4 h-4 shrink-0" aria-hidden />
                 <span style={{ color: 'var(--text-body)' }}>
                   Your credit is ready to use on <strong>every country site</strong> · valid for <strong>one year</strong>
                 </span>
               </div>
               <div className="flex gap-3">
-                <span>📧</span>
+                <Mail className="w-4 h-4 shrink-0" aria-hidden />
                 <span style={{ color: 'var(--text-body)' }}>
                   Receipt sent to <strong>{email}</strong>
                 </span>
@@ -100,7 +100,7 @@ export default function CheckoutSuccessPage() {
             <>
               {productNames.length > 0 && (
                 <div className="flex gap-3">
-                  <span>📋</span>
+                  <ClipboardList className="w-4 h-4 shrink-0" aria-hidden />
                   <span style={{ color: 'var(--text-body)' }}>
                     You ordered: <strong>{productNames.join(', ')}</strong>
                   </span>
@@ -108,27 +108,27 @@ export default function CheckoutSuccessPage() {
               )}
               {bundles.length > 0 && (
                 <div className="flex gap-3">
-                  <span>💳</span>
+                  <CreditCard className="w-4 h-4 shrink-0" aria-hidden />
                   <span style={{ color: 'var(--text-body)' }}>
                     <strong>{eur(totalCredit)}</strong> credit added to your account — ready to use on every country site
                   </span>
                 </div>
               )}
               <div className="flex gap-3">
-                <span>📧</span>
+                <Mail className="w-4 h-4 shrink-0" aria-hidden />
                 <span style={{ color: 'var(--text-body)' }}>
                   Your report will be delivered to{' '}
                   <strong>{email}</strong>
                 </span>
               </div>
               <div className="flex gap-3">
-                <span>📅</span>
+                <Calendar className="w-4 h-4 shrink-0" aria-hidden />
                 <span style={{ color: 'var(--text-body)' }}>
                   Download link valid for <strong>30 days</strong> from delivery
                 </span>
               </div>
               <div className="flex gap-3">
-                <span>{isInstant ? '⚡' : '🕐'}</span>
+                {isInstant ? <Zap className="w-4 h-4 shrink-0" aria-hidden /> : <Clock className="w-4 h-4 shrink-0" aria-hidden />}
                 <span style={{ color: 'var(--text-body)' }}>
                   Estimated delivery:{' '}
                   <strong>{formatDelivery(slaHours, isInstant)}</strong>
@@ -139,7 +139,7 @@ export default function CheckoutSuccessPage() {
               </div>
               {dueDate && (
                 <div className="flex gap-3">
-                  <span>👤</span>
+                  <UserIcon className="w-4 h-4 shrink-0" aria-hidden />
                   <span style={{ color: 'var(--text-body)' }}>
                     A dedicated analyst will contact you within 1 business day to confirm your requirements.
                   </span>

@@ -65,7 +65,7 @@ function OrderSummary({ compact = false }: { compact?: boolean }) {
       <div className="space-y-2 mb-3">
         {bundleOrders.map((b) => (
           <div key={b.id} className="flex justify-between text-sm gap-2">
-            <span className="truncate" style={{ color: 'var(--text-body)' }}>💳 {b.name} credit bundle (+{format(b.bonus)} bonus)</span>
+            <span className="truncate" style={{ color: 'var(--text-body)' }}>{b.name} credit bundle (+{format(b.bonus)} bonus)</span>
             <span className="shrink-0 font-medium" style={{ color: 'var(--text-heading)' }}>{format(b.pay)}</span>
           </div>
         ))}
@@ -587,7 +587,7 @@ export default function CheckoutDetailsPage() {
                     </div>
                     {form.vatValidated === true && (
                       <p className="text-xs mt-1.5 font-medium" style={{ color: 'var(--status-active)' }}>
-                        ✅ Validated — VAT Exempt
+                        Validated — VAT Exempt
                       </p>
                     )}
                     {form.vatValidated === false && form.vatNumber && (
@@ -606,9 +606,9 @@ export default function CheckoutDetailsPage() {
                       border: `1px solid ${vatExempt ? '#bbf7d0' : '#fde68a'}`,
                     }}
                   >
-                    {!isEU && '🌍 Non-EU entity — VAT Exempt'}
+                    {!isEU && 'Non-EU entity — VAT Exempt'}
                     {isEU && !form.isBusiness && '🇪🇺 EU individual — 19% VAT applies'}
-                    {isEU && form.isBusiness && form.vatValidated === true && '✅ EU Validated — VAT Exempt'}
+                    {isEU && form.isBusiness && form.vatValidated === true && 'EU Validated — VAT Exempt'}
                     {isEU && form.isBusiness && form.vatValidated !== true && '⚠️ EU company, unvalidated — 19% VAT applies'}
                   </div>
                 </div>

@@ -17,10 +17,10 @@ import {
 } from '../data/cyprusCertificates';
 
 const PAYMENT_LOGOS = [
-  { name: 'Visa', icon: '💳' },
-  { name: 'Mastercard', icon: '💳' },
-  { name: 'PayPal', icon: '🅿' },
-  { name: 'Stripe', icon: '⚡' },
+  { name: 'Visa', icon: '' },
+  { name: 'Mastercard', icon: '' },
+  { name: 'PayPal', icon: '' },
+  { name: 'Stripe', icon: '' },
 ];
 
 function CertOrderBlock({
@@ -66,7 +66,7 @@ function CertOrderBlock({
         {order.certificates.map((c) => (
           <div key={c.slug} className="flex justify-between text-sm" style={{ color: 'var(--text-body)' }}>
             <span className="truncate pr-2">
-              📋 {c.name}
+              {c.name}
               {c.apostille && (
                 <span className="ml-1.5 text-xs inline-flex items-center gap-0.5" style={{ color: 'var(--status-active)' }}>
                   <Stamp className="w-3 h-3" /> Apostille
@@ -196,7 +196,7 @@ export default function CartPage() {
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <p className="text-sm font-semibold" style={{ color: 'var(--text-heading)' }}>
-                        💳 {b.name} credit bundle
+                        {b.name} credit bundle
                       </p>
                       <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
                         {format(b.pay)} + {format(b.bonus)} bonus = {format(b.pay + b.bonus)} account credit · valid on every country site
@@ -260,7 +260,7 @@ export default function CartPage() {
                       </div>
 
                       <p className="text-sm mt-2 font-medium" style={{ color: 'var(--text-body)' }}>
-                        📋 {item.product.name}
+                        {item.product.name}
                       </p>
                       {item.isUpgrade && (
                         <p className="text-xs mt-1 font-semibold" style={{ color: 'var(--brand-accent)' }}>
@@ -411,7 +411,7 @@ export default function CartPage() {
                         style={{ borderColor: 'var(--bg-border)' }}
                         title={p.name}
                       >
-                        {p.icon}
+                        {p.name}
                       </div>
                     ))}
                   </div>

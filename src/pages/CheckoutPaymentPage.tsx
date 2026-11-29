@@ -434,7 +434,7 @@ export default function CheckoutPaymentPage() {
                 {bundleOrders.map((b) => (
                   <div key={b.id} className="text-sm">
                     <div className="flex justify-between gap-2">
-                      <span className="truncate font-medium" style={{ color: 'var(--text-body)' }}>💳 {b.name} credit bundle</span>
+                      <span className="truncate font-medium" style={{ color: 'var(--text-body)' }}>{b.name} credit bundle</span>
                       <span className="shrink-0" style={{ color: 'var(--text-heading)' }}>{format(b.pay)}</span>
                     </div>
                     <span className="text-xs" style={{ color: 'var(--text-muted)' }}>+{format(b.bonus)} bonus credit added after payment</span>
