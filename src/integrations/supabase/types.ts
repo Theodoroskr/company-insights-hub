@@ -926,6 +926,33 @@ export type Database = {
           },
         ]
       }
+      risk_source_snapshots: {
+        Row: {
+          content_hash: string | null
+          last_changed_at: string | null
+          last_checked_at: string | null
+          last_error: string | null
+          source_key: string
+          url: string
+        }
+        Insert: {
+          content_hash?: string | null
+          last_changed_at?: string | null
+          last_checked_at?: string | null
+          last_error?: string | null
+          source_key: string
+          url: string
+        }
+        Update: {
+          content_hash?: string | null
+          last_changed_at?: string | null
+          last_checked_at?: string | null
+          last_error?: string | null
+          source_key?: string
+          url?: string
+        }
+        Relationships: []
+      }
       role_permissions: {
         Row: {
           can_edit: boolean

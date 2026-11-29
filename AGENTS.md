@@ -24,5 +24,6 @@ Technical rules for this project.
 - Search scope uses `src/lib/searchCountries.ts` and URL country codes; country tenants override scope to avoid silent fallback searches.
 - Customer-facing UI uses Lucide icons, never emoji glyphs, and solid navy heroes without gradient/mesh/glow effects; homepage trust strip (RegistryStatusBar) shows only figures derived from real data — keeps an institutional, non-template look.
 - Report downloads without a supplier PDF are rendered by `supabase/functions/download-report/reportLayout.ts` into sectioned tables (empty fields hidden, unmapped fields as label: value) — customers never see raw supplier data.
-- Country pages (/country/:code) take their hero and accent colours from the national flag via `src/lib/flagTheme.ts` (exception to the navy-hero rule, per user request) — one table keeps flag colours consistent.
-- Country risk on /country/:code comes only from `src/lib/countryRisk.ts` (FATF, EU high-risk list, EU/UN/OFAC programmes, Basel AML Index, CPI) with source + date per value; the old hand-entered `countries` risk columns are unused — no unsourced scores shown.
+- Country pages (/country/:code) take their hero and accent colours from the national flag via `src/lib/flagTheme.ts` (user-requested exception to navy hero).
+- Country risk on /country/:code comes only from `src/lib/countryRisk.ts` (FATF, EU high-risk list, EU/UN/OFAC programmes, Basel AML Index, CPI) with source + date per value; old `countries` risk columns unused.
+- Monthly `check-risk-sources` fingerprints risk source pages (`risk_source_snapshots`) and notifies super_admins on change; `countryRisk.ts` values stay manually reviewed — pages can't be parsed reliably.
