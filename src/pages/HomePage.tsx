@@ -9,6 +9,7 @@ import LoadingSkeleton from '../components/ui/LoadingSkeleton';
 import PriceDisplay from '../components/ui/PriceDisplay';
 import WorldCoverageMap from '../components/global/WorldCoverageMap';
 import RegistryStatusBar from '../components/global/RegistryStatusBar';
+import HeroSampleDossier from '../components/home/HeroSampleDossier';
 import { useTenant } from '../lib/tenant';
 import { useCountries } from '../lib/countries';
 import { getTenantHero } from '../lib/tenantConfig';
@@ -63,6 +64,20 @@ export default function HomePage() {
     return c?.name ?? tenant.country_code;
   })();
   const hero = getTenantHero(tenant?.slug, tenant?.brand_name);
+  const [heroCountry, setHeroCountry] = useState('');
+  const coveredCount = countries.filter((c) => c.iso2 && c.coverage_tier !== 'on_request').length;
+  const popular = ['CY', 'GB', 'GR', 'MT', 'RO', 'AE']
+    .map((code) => countries.find((c) => c.code.toUpperCase() === code))
+    .filter((c): c is NonNullable<typeof c> => !!c);
+  const [typed, setTyped] = useState('');
+  useEffect(() => {
+    const full = hero.h1 ?? '';
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { setTyped(full); return; }
+    setTyped('');
+    let n = 0;
+    const t = setInterval(() => { n += 1; setTyped(full.slice(0, n)); if (n >= full.length) clearInterval(t); }, 50);
+    return () => clearInterval(t);
+  }, [hero.h1]);
 
   // Fetch products
   useEffect(() => {
@@ -100,84 +115,84 @@ export default function HomePage() {
       {/* ═══════════════════════════════════════════════════
           SECTION 1 — HERO (solid institutional navy)
       ═══════════════════════════════════════════════════ */}
-      <section className="relative z-20 isolate px-4 pt-24 pb-28 md:pt-32 md:pb-36">
-        {/* Animated mesh background — clipped in its own layer so dropdowns can overflow */}
+      <section className="relative z-20 isolate px-4 pt-20 pb-24 md:pt-28 md:pb-32">
         <div className="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden>
-          <div className="hero-mesh">
-            <div className="hero-grid-overlay" />
-            {isGlobal && <div className="hero-world-map" />}
-          </div>
+          <div className="hero-mesh"><div className="hero-grid-overlay" /></div>
         </div>
 
-        <div className="relative z-10 max-w-5xl mx-auto text-center">
-          {tenantLoading ? (
-            <div className="space-y-4 mb-10">
-              <div className="h-12 rounded skeleton-shimmer mx-auto w-3/4" style={{ opacity: 0.2 }} />
-              <div className="h-6 rounded skeleton-shimmer mx-auto w-1/2" style={{ opacity: 0.2 }} />
-            </div>
-          ) : (
-            <>
-              {/* Eyebrow pill */}
-              <div
-                className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full mb-7 text-[11px] font-semibold uppercase tracking-[0.18em] backdrop-blur-sm animate-fade-in-up"
-                style={{
-                  background: 'rgba(255,255,255,0.06)',
-                  color: 'rgba(255,255,255,0.85)',
-                  border: '1px solid rgba(255,255,255,0.14)',
-                }}
-              >
-                <span className="w-1.5 h-1.5 rounded-full" style={{ background: 'var(--status-active)' }} />
-                {hero.badge ?? 'Company intelligence · 200+ countries'}
+        <div className="relative z-10 max-w-6xl mx-auto grid lg:grid-cols-[1.2fr_1fr] gap-12 lg:gap-16 items-center">
+          <div className="text-center lg:text-left">
+            {tenantLoading ? (
+              <div className="space-y-4 mb-10">
+                <div className="h-12 rounded skeleton-shimmer w-3/4" style={{ opacity: 0.2 }} />
+                <div className="h-6 rounded skeleton-shimmer w-1/2" style={{ opacity: 0.2 }} />
               </div>
+            ) : (
+              <>
+                <div
+                  className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full mb-7 text-[11px] font-semibold uppercase tracking-[0.18em] animate-fade-in-up"
+                  style={{ background: 'rgba(255,255,255,0.06)', color: 'rgba(255,255,255,0.85)', border: '1px solid rgba(255,255,255,0.14)' }}
+                >
+                  <span className="w-1.5 h-1.5 rounded-full" style={{ background: 'var(--status-active)' }} />
+                  {isGlobal && coveredCount > 0
+                    ? <>Official registry data · <span className="tabular-nums">{coveredCount}</span> jurisdictions</>
+                    : (hero.badge ?? 'Official registry data')}
+                </div>
 
-              {/* Display headline */}
-              <h1
-                className="font-extrabold tracking-tight mb-6 text-balance animate-fade-in-up"
-                style={{
-                  fontSize: 'clamp(2.5rem, 6vw, 5rem)',
-                  lineHeight: 1.02,
-                  letterSpacing: '-0.035em',
-                  animationDelay: '80ms',
-                }}
-              >
-                <span style={{ color: '#ffffff' }}>{hero.h1}</span>
-              </h1>
+                <h1
+                  className="font-extrabold tracking-tight mb-6 text-balance"
+                  style={{ fontSize: 'clamp(2.5rem, 5.5vw, 4.75rem)', lineHeight: 1.02, letterSpacing: '-0.04em', color: '#ffffff', minHeight: '2.04em' }}
+                  aria-label={hero.h1}
+                >
+                  <span aria-hidden>{typed}</span>
+                  <span aria-hidden className="inline-block w-[3px] ml-1 align-baseline animate-pulse" style={{ height: '0.8em', background: 'var(--brand-accent)' }} />
+                </h1>
 
-              {/* Subtitle */}
-              <p
-                className="text-lg md:text-xl mb-12 max-w-2xl mx-auto text-pretty animate-fade-in-up"
-                style={{ color: 'rgba(226,232,240,0.78)', animationDelay: '160ms' }}
-              >
-                {hero.subtitle}
-              </p>
-            </>
-          )}
+                <p className="text-lg md:text-xl mb-10 max-w-xl mx-auto lg:mx-0 text-pretty animate-fade-in-up" style={{ color: 'rgba(226,232,240,0.78)', animationDelay: '160ms' }}>
+                  {hero.subtitle}
+                </p>
+              </>
+            )}
 
-          {/* Search — front and center, framed */}
-          <div
-            className="relative z-30 mx-auto max-w-3xl animate-fade-in-up"
-            style={{ animationDelay: '240ms' }}
-          >
-            <div
-              className="relative z-30 rounded-lg p-1.5"
-              style={{
-                background: 'rgba(255,255,255,0.06)',
-                border: '1px solid rgba(255,255,255,0.14)',
-                boxShadow: '0 12px 32px -16px rgba(0,0,0,0.45)',
-              }}
-            >
-              <SearchWidget size="hero" isGlobal={isGlobal} />
+            <div className="relative z-30 max-w-2xl mx-auto lg:mx-0 animate-fade-in-up" style={{ animationDelay: '240ms' }}>
+              <div className="relative z-30 rounded-lg p-1.5" style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.14)' }}>
+                <SearchWidget key={heroCountry || 'none'} size="hero" isGlobal={isGlobal} defaultCountry={heroCountry} />
+              </div>
             </div>
+
+            {isGlobal && popular.length > 0 && (
+              <div className="mt-5 flex flex-wrap items-center justify-center lg:justify-start gap-2 text-sm">
+                <span style={{ color: 'rgba(255,255,255,0.55)' }}>Popular:</span>
+                {popular.map((c) => {
+                  const on = heroCountry.toUpperCase() === c.code.toUpperCase();
+                  return (
+                    <button
+                      key={c.code}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => setHeroCountry(on ? '' : c.code)}
+                      className="px-3 py-1 rounded-full text-xs font-medium transition-colors"
+                      style={{
+                        color: on ? 'var(--brand-dark)' : 'rgba(255,255,255,0.85)',
+                        background: on ? '#fff' : 'transparent',
+                        border: '1px solid rgba(255,255,255,0.22)',
+                      }}
+                    >
+                      {c.name}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {!isGlobal && countryName && (
+              <p className="mt-5 text-sm" style={{ color: 'rgba(255,255,255,0.55)' }}>
+                Searching official registry data for {countryName}
+              </p>
+            )}
           </div>
 
-          {!isGlobal && countryName && (
-            <p
-              className="mt-5 text-sm animate-fade-in-up"
-              style={{ color: 'rgba(255,255,255,0.55)', animationDelay: '320ms' }}
-            >
-              Searching official registry data for {countryName}
-            </p>
-          )}
+          <HeroSampleDossier preferCountry={isGlobal ? heroCountry : tenant?.country_code} />
         </div>
       </section>
 

@@ -38,9 +38,6 @@ export default function RegistryStatusBar({ countries }: RegistryStatusBarProps)
             </div>
           ))}
         </div>
-        <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
-          Operated by Infocredit Group Ltd · Reg. <span className="font-mono tabular-nums">HE4404</span>
-        </div>
       </div>
     </div>
   );

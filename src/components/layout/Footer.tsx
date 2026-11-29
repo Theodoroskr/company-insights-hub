@@ -133,7 +133,7 @@ export default function Footer() {
         {/* Bottom row */}
         <div className="pt-8 flex flex-col sm:flex-row sm:items-start justify-between gap-4">
           <p className="text-sm" style={{ color: 'rgba(255,255,255,0.65)' }}>
-            © {year} {tenant?.brand_name ?? 'Companies House'}. All rights reserved.
+            © {year} {tenant?.brand_name ?? 'Companies House'}. All rights reserved. · Operated by Infocredit Group Ltd · Reg. <span className="font-mono tabular-nums">HE4404</span>
           </p>
           {tenant?.footer_disclaimer && (
             <p
