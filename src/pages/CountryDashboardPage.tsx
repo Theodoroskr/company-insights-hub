@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useParams, Navigate } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
-import { ArrowLeft, Briefcase, FileText, ShieldCheck, TrendingUp, Globe, AlertTriangle } from 'lucide-react';
+import { ArrowLeft, Briefcase, FileText, ShieldCheck, TrendingUp, Globe, AlertTriangle, Check } from 'lucide-react';
 import PageLayout from '../components/layout/PageLayout';
 import CountryFlag from '../components/ui/CountryFlag';
 import RiskMeter from '../components/ui/RiskMeter';
@@ -13,6 +13,7 @@ import type { Country } from '../types/database';
 import { getZoneTerms } from '../lib/regionalPricing';
 import { formatDelivery } from '../lib/delivery';
 import { getFlagTheme } from '../lib/flagTheme';
+import { CREDIT_BUNDLES, formatEur } from '../lib/pricing';
 
 export default function CountryDashboardPage() {
   const { code } = useParams<{ code: string }>();
@@ -165,45 +166,6 @@ export default function CountryDashboardPage() {
         </div>
       </section>
 
-      {/* CTA: Doing Business In bundle */}
-      <section className="py-16 px-4" style={{ backgroundColor: 'var(--bg-subtle)' }}>
-        <div className="max-w-5xl mx-auto">
-          <div className="rounded-2xl p-8 md:p-12 text-white relative overflow-hidden" style={{ background: heroBg }}>
-            <div className="relative z-10 grid grid-cols-1 md:grid-cols-[1fr_auto] gap-6 items-center">
-              <div>
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider mb-4" style={{ backgroundColor: 'rgba(255,255,255,0.15)' }}>
-                  <Briefcase className="w-3.5 h-3.5" />
-                  Doing Business In Bundle
-                </div>
-                <h3 className="text-3xl font-extrabold mb-3 leading-tight" style={{ color: '#fff' }}>
-                  Everything you need for {country.name}, in one pack
-                </h3>
-                <p className="text-base mb-4" style={{ color: 'rgba(255,255,255,0.8)' }}>
-                  Company intelligence + country risk + industry outlook + sanctions screening — bundled at one price.
-                </p>
-                <ul className="space-y-1.5 text-sm" style={{ color: 'rgba(255,255,255,0.9)' }}>
-                  <li>✓ Up to 3 KYB reports for local counterparties</li>
-                  <li>✓ Full country risk dashboard (PDF)</li>
-                  <li>✓ Sector outlook & key industry players</li>
-                  <li>✓ Heritage Infocredit local commentary</li>
-                </ul>
-              </div>
-              <div className="text-center md:text-right">
-                <div className="text-5xl font-extrabold mb-1">€199</div>
-                <div className="text-xs uppercase tracking-wider mb-4" style={{ color: 'rgba(255,255,255,0.7)' }}>One-time · No subscription</div>
-                <Link
-                  to="/contact"
-                  className="inline-block px-6 py-3 rounded-lg font-semibold text-sm transition-all hover:scale-105"
-                  style={{ backgroundColor: '#fff', color: 'var(--flag-hero)' }}
-                >
-                  Order bundle →
-                </Link>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
       {/* Available reports */}
       <section className="py-16 px-4" style={{ backgroundColor: '#fff' }}>
         <div className="max-w-6xl mx-auto">
@@ -233,6 +195,47 @@ export default function CountryDashboardPage() {
                 </div>
               </div>
             ))}
+          </div>
+        </div>
+      </section>
+      {/* CTA: Credit bundles */}
+      <section className="py-16 px-4" style={{ backgroundColor: 'var(--bg-subtle)' }}>
+        <div className="max-w-5xl mx-auto">
+          <div className="rounded-2xl p-8 md:p-12 text-white relative overflow-hidden" style={{ background: heroBg }}>
+            <div className="relative z-10 grid grid-cols-1 md:grid-cols-[1fr_auto] gap-6 items-center">
+              <div>
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider mb-4" style={{ backgroundColor: 'rgba(255,255,255,0.15)' }}>
+                  <Briefcase className="w-3.5 h-3.5" />
+                  Prepaid credit bundles
+                </div>
+                <h3 className="text-3xl font-extrabold mb-3 leading-tight" style={{ color: '#fff' }}>
+                  Ordering several reports in {country.name} or across borders?
+                </h3>
+                <p className="text-base mb-4" style={{ color: 'rgba(255,255,255,0.8)' }}>
+                  Top up your account once and pay for reports and screenings from your credit balance.
+                </p>
+                <ul className="space-y-1.5 text-sm" style={{ color: 'rgba(255,255,255,0.9)' }}>
+                  {CREDIT_BUNDLES.map((t) => (
+                    <li key={t.tier} className="flex items-center gap-2">
+                      <Check className="w-4 h-4 flex-shrink-0" />
+                      {t.name}: pay {formatEur(t.pay, 0)}{t.bonusPct > 0 ? `, get +${t.bonusPct}% bonus credit` : ''}
+                    </li>
+                  ))}
+                  <li className="flex items-center gap-2"><Check className="w-4 h-4 flex-shrink-0" />Valid on every country site for one year</li>
+                </ul>
+              </div>
+              <div className="text-center md:text-right">
+                <div className="text-xs uppercase tracking-wider mb-1" style={{ color: 'rgba(255,255,255,0.7)' }}>From</div>
+                <div className="text-5xl font-extrabold mb-4">{formatEur(Math.min(...CREDIT_BUNDLES.map((t) => t.pay)), 0)}</div>
+                <Link
+                  to="/pricing"
+                  className="inline-block px-6 py-3 rounded-lg font-semibold text-sm transition-all hover:scale-105"
+                  style={{ backgroundColor: '#fff', color: 'var(--flag-hero)' }}
+                >
+                  View credit bundles →
+                </Link>
+              </div>
+            </div>
           </div>
         </div>
       </section>
