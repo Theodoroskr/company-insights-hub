@@ -11,7 +11,8 @@ import type { Country } from '../types/database';
 import { getZoneTerms } from '../lib/regionalPricing';
 import { formatDelivery } from '../lib/delivery';
 import { getFlagTheme } from '../lib/flagTheme';
-import { getCountryRisk, SOURCES, baselLevel, cpiLevel, type Level } from '../lib/countryRisk';
+import { SOURCES, baselLevel, cpiLevel, type Level } from '../lib/countryRisk';
+import { useCountryRisk } from '../lib/useCountryRisk';
 import RiskDataDisclaimer from '../components/global/RiskDataDisclaimer';
 import { CREDIT_BUNDLES, formatEur } from '../lib/pricing';
 
@@ -37,6 +38,8 @@ export default function CountryDashboardPage() {
       });
   }, [code]);
 
+  const risk = useCountryRisk(country ? (country.iso2 ?? country.code) : null);
+
   if (notFound) return <Navigate to="/" replace />;
 
   if (loading || !country) {
@@ -49,7 +52,6 @@ export default function CountryDashboardPage() {
     );
   }
 
-  const risk = getCountryRisk(country.iso2 ?? country.code);
   const isEu = EU_MEMBERS.has((country.iso2 ?? country.code).toUpperCase());
   const flag = getFlagTheme(country.iso2 ?? country.code);
   const heroBg = 'var(--flag-hero)';

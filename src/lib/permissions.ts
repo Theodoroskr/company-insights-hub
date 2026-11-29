@@ -20,6 +20,7 @@ export const ADMIN_SECTIONS: { key: string; label: string; path: string }[] = [
   { key: 'products', label: 'Products', path: '/admin/products' },
   { key: 'customers', label: 'Customers', path: '/admin/customers' },
   { key: 'promo_codes', label: 'Promo Codes', path: '/admin/promo-codes' },
+  { key: 'risk', label: 'Investigations & Risk', path: '/admin/risk-review' },
   { key: 'source_health', label: 'Source Health', path: '/admin/source-health' },
   { key: 'certificates', label: 'Certificates', path: '/admin/certificates' },
   { key: 'pricing_health', label: 'Pricing Health', path: '/admin/pricing-health' },

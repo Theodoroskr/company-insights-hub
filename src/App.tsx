@@ -66,6 +66,7 @@ const AdminAuditLogsPage = lazy(() => import("./pages/admin/AdminAuditLogsPage")
 const AdminSettingsPage = lazy(() => import("./pages/admin/AdminSettingsPage"));
 const AdminTenantsPage = lazy(() => import("./pages/admin/AdminTenantsPage"));
 const AdminRolesPage = lazy(() => import("./pages/admin/AdminRolesPage"));
+const AdminRiskReviewPage = lazy(() => import("./pages/admin/AdminRiskReviewPage"));
 const ResetPasswordPage = lazy(() => import("./pages/auth/ResetPasswordPage"));
 import RecoveryRedirect from "./components/auth/RecoveryRedirect";
 
@@ -153,6 +154,7 @@ const App = () => (
               <Route path="/admin/audit-logs" element={<AdminRoute section="audit_logs"><AdminAuditLogsPage /></AdminRoute>} />
               <Route path="/admin/settings" element={<AdminRoute section="settings"><AdminSettingsPage /></AdminRoute>} />
               <Route path="/admin/tenants" element={<AdminRoute section="tenants"><AdminTenantsPage /></AdminRoute>} />
+              <Route path="/admin/risk-review" element={<AdminRoute section="risk"><AdminRiskReviewPage /></AdminRoute>} />
               <Route path="/admin/roles" element={<AdminRoute section="roles"><AdminRolesPage /></AdminRoute>} />
 
 

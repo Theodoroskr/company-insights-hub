@@ -29,6 +29,7 @@ const NAV_ITEMS: { label: string; icon: any; to: string; section: string }[] = [
   { label: 'Customers',     icon: Users,            to: '/admin/customers',      section: 'customers' },
   { label: 'Enterprise Billing', icon: Users,       to: '/admin/billing',        section: 'customers' },
   { label: 'Promo Codes',   icon: Tag,              to: '/admin/promo-codes',    section: 'promo_codes' },
+  { label: 'Investigations & Risk', icon: Shield,  to: '/admin/risk-review',    section: 'risk' },
   { label: 'Source Health', icon: Activity,         to: '/admin/source-health',  section: 'source_health' },
   { label: 'Certificates',  icon: Activity,         to: '/admin/certificates',   section: 'certificates' },
   { label: 'Pricing Health', icon: Activity,        to: '/admin/pricing-health', section: 'pricing_health' },

@@ -56,7 +56,7 @@ Deno.serve(async (req) => {
       failed.length ? `Could not be checked: ${failed.join(', ')}.` : '',
     ].filter(Boolean).join(' ');
     const rows = [...new Set((admins ?? []).map((a: any) => a.user_id))].map((user_id) => ({
-      user_id, kind: 'risk_sources_changed', title: 'Country risk sources need review', body: parts, link: '/admin',
+      user_id, kind: 'risk_sources_changed', title: 'Country risk sources need review', body: parts, link: '/admin/risk-review',
     }));
     if (rows.length) await db.from('notifications').insert(rows);
   }

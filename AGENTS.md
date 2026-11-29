@@ -18,13 +18,14 @@ Technical rules for this project.
 - `public.companies` is readable by everyone only for rows with no tenant or an active tenant (staff see all) — company pages stay public for visitors and search engines without a blanket `USING (true)` rule.
 - Investigation requests for companies not in the directory create a placeholder row via SECURITY DEFINER `create_investigation_company` (signed-in only, icg_code prefixed `INV:`) — companies stay client-read-only; these items are fulfilled manually by staff.
 - A trigger on `user_roles` (`prevent_self_super_admin_removal`) blocks signed-in users from deleting or changing their own `super_admin` row — prevents admins locking themselves out via the Customers role dropdown.
-- Global report pricing/SLA uses subject-company country via `src/lib/regionalPricing.ts` across catalogues — keeps regional terms consistent.
-- Admin Order Status shares `orders` access; delivery comes from reports/screening, not payment.
+- Global report pricing/SLA by subject-company country via `src/lib/regionalPricing.ts` — consistent regional terms.
+- Admin Order Status shares `orders` access; delivery from reports/screening.
 - Checkout persists orders and all lines atomically via `create_checkout_order`; derive ownership only from `auth.uid()` so guests need no parent-order SELECT.
-- Search scope uses `src/lib/searchCountries.ts` and URL country codes; country tenants override scope to avoid silent fallback searches.
+- Search scope: `src/lib/searchCountries.ts` + URL country codes; country tenants override scope (no silent fallback).
 - Customer-facing UI uses Lucide icons, never emoji glyphs, and solid navy heroes without gradient/mesh/glow effects; homepage trust strip (RegistryStatusBar) shows only figures derived from real data — keeps an institutional, non-template look.
 - Report downloads without a supplier PDF are rendered by `supabase/functions/download-report/reportLayout.ts` into sectioned tables (empty fields hidden, unmapped fields as label: value) — customers never see raw supplier data.
-- Country pages (/country/:code) take their hero and accent colours from the national flag via `src/lib/flagTheme.ts` (user-requested exception to navy hero).
+- Country pages take hero/accent colours from the flag via `src/lib/flagTheme.ts` (user-requested navy exception).
 - Country risk on /country/:code comes only from `src/lib/countryRisk.ts` (FATF, EU high-risk list, EU/UN/OFAC programmes, Basel AML Index, CPI) with source + date per value; old `countries` risk columns unused.
-- Monthly `check-risk-sources` fingerprints risk source pages (`risk_source_snapshots`) and notifies super_admins on change; `countryRisk.ts` values stay manually reviewed — pages can't be parsed reliably.
-- App.tsx route pages use React.lazy + one Suspense (HomePage eager): lighter loads.
+- Monthly `check-risk-sources` fingerprints source pages (`risk_source_snapshots`), alerts super_admins; values stay human-reviewed — pages can't be parsed reliably.
+- App.tsx routes: React.lazy + one Suspense (HomePage eager).
+- Country risk: `countryRisk.ts` = defaults; staff rows in `country_risk_overrides` (section `risk`) override via `useCountryRisk` — no code edits per alert.

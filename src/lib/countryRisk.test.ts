@@ -17,3 +17,14 @@ describe('countryRisk', () => {
     expect(cpiLevel(25)).toBe('high');
   });
 });
+
+import { applyRiskOverride, getCountryRisk as gcr } from './countryRisk';
+describe('applyRiskOverride', () => {
+  it('keeps built-in values when no override exists', () => {
+    expect(applyRiskOverride(gcr('GR'), null)).toEqual(gcr('GR'));
+  });
+  it('replaces values with the staff override', () => {
+    const r = applyRiskOverride(gcr('GR'), { country_code: 'GR', fatf: 'grey', eu_high_risk: true, sanctions: ['EU', 'XX'], basel: 5.1 as any, basel_rank: 90, cpi: 48, cpi_rank: 60 });
+    expect(r).toEqual({ fatf: 'grey', euHighRisk: true, sanctions: ['EU'], basel: 5.1, baselRank: 90, cpi: 48, cpiRank: 60 });
+  });
+});

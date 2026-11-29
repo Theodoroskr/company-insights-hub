@@ -313,6 +313,48 @@ export type Database = {
         }
         Relationships: []
       }
+      country_risk_overrides: {
+        Row: {
+          basel: number | null
+          basel_rank: number | null
+          country_code: string
+          cpi: number | null
+          cpi_rank: number | null
+          eu_high_risk: boolean
+          fatf: string
+          note: string | null
+          sanctions: string[]
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          basel?: number | null
+          basel_rank?: number | null
+          country_code: string
+          cpi?: number | null
+          cpi_rank?: number | null
+          eu_high_risk?: boolean
+          fatf?: string
+          note?: string | null
+          sanctions?: string[]
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          basel?: number | null
+          basel_rank?: number | null
+          country_code?: string
+          cpi?: number | null
+          cpi_rank?: number | null
+          eu_high_risk?: boolean
+          fatf?: string
+          note?: string | null
+          sanctions?: string[]
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       fulfillment_tasks: {
         Row: {
           attempts: number
@@ -932,6 +974,8 @@ export type Database = {
           last_changed_at: string | null
           last_checked_at: string | null
           last_error: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
           source_key: string
           url: string
         }
@@ -940,6 +984,8 @@ export type Database = {
           last_changed_at?: string | null
           last_checked_at?: string | null
           last_error?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
           source_key: string
           url: string
         }
@@ -948,6 +994,8 @@ export type Database = {
           last_changed_at?: string | null
           last_checked_at?: string | null
           last_error?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
           source_key?: string
           url?: string
         }

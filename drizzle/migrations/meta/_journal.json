@@ -43,6 +43,13 @@
       "when": 1795980640631,
       "tag": "0005_migration",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795982451479,
+      "tag": "0006_risk_review_dashboard",
+      "breakpoints": true
     }
   ]
 }

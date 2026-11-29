@@ -132,3 +132,30 @@ export type Level = 'low' | 'medium' | 'high';
 export const baselLevel = (s: number): Level => (s < 4 ? 'low' : s < 6 ? 'medium' : 'high');
 /** CPI 0–100 (higher = cleaner). */
 export const cpiLevel = (s: number): Level => (s >= 60 ? 'low' : s >= 40 ? 'medium' : 'high');
+
+/** A staff-edited row from public.country_risk_overrides. */
+export interface RiskOverrideRow {
+  country_code: string;
+  fatf: string;
+  eu_high_risk: boolean;
+  sanctions: string[] | null;
+  basel: number | null;
+  basel_rank: number | null;
+  cpi: number | null;
+  cpi_rank: number | null;
+}
+
+/** A staff override replaces the built-in values for that country entirely. */
+export function applyRiskOverride(base: CountryRisk | null, o?: RiskOverrideRow | null): CountryRisk | null {
+  if (!o) return base;
+  const fatf = (['black', 'grey', 'suspended', 'none'] as const).find((f) => f === o.fatf) ?? 'none';
+  return {
+    fatf,
+    euHighRisk: !!o.eu_high_risk,
+    sanctions: (o.sanctions ?? []).filter((s): s is SanctionsAuthority => s === 'EU' || s === 'UN' || s === 'OFAC'),
+    basel: o.basel === null ? null : Number(o.basel),
+    baselRank: o.basel_rank,
+    cpi: o.cpi,
+    cpiRank: o.cpi_rank,
+  };
+}
