@@ -1,11 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useParams, Navigate } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
-import { ArrowLeft, Briefcase, FileText, ShieldCheck, TrendingUp, Globe, AlertTriangle, Check } from 'lucide-react';
+import { ArrowLeft, Briefcase, FileText, ShieldCheck, TrendingUp, Globe, AlertTriangle, Check, ExternalLink } from 'lucide-react';
 import PageLayout from '../components/layout/PageLayout';
 import CountryFlag from '../components/ui/CountryFlag';
-import RiskMeter from '../components/ui/RiskMeter';
-import RiskTrafficLight from '../components/ui/RiskTrafficLight';
 import CoverageTierBadge from '../components/ui/CoverageTierBadge';
 import SearchWidget from '../components/search/SearchWidget';
 import { supabase } from '../integrations/supabase/client';
@@ -13,6 +11,7 @@ import type { Country } from '../types/database';
 import { getZoneTerms } from '../lib/regionalPricing';
 import { formatDelivery } from '../lib/delivery';
 import { getFlagTheme } from '../lib/flagTheme';
+import { getCountryRisk, SOURCES, baselLevel, cpiLevel, type Level } from '../lib/countryRisk';
 import { CREDIT_BUNDLES, formatEur } from '../lib/pricing';
 
 export default function CountryDashboardPage() {
@@ -48,6 +47,8 @@ export default function CountryDashboardPage() {
     );
   }
 
+  const risk = getCountryRisk(country.iso2 ?? country.code);
+  const isEu = EU_MEMBERS.has((country.iso2 ?? country.code).toUpperCase());
   const flag = getFlagTheme(country.iso2 ?? country.code);
   const heroBg = 'var(--flag-hero)';
   const themeVars = { '--flag-hero': flag.hero, '--flag-accent': flag.accent } as React.CSSProperties;
@@ -93,7 +94,6 @@ export default function CountryDashboardPage() {
             <div className="flex-1">
               <div className="flex items-center gap-3 mb-3 flex-wrap">
                 <CoverageTierBadge tier={country.coverage_tier} />
-                {country.risk_band && <RiskTrafficLight band={country.risk_band} />}
                 <span className="text-xs px-2.5 py-1 rounded-full" style={{ backgroundColor: 'rgba(255,255,255,0.1)', color: 'rgba(255,255,255,0.8)', border: '1px solid rgba(255,255,255,0.2)' }}>
                   {country.subregion ?? country.region}
                 </span>
@@ -128,37 +128,53 @@ export default function CountryDashboardPage() {
             {/* Risk meters */}
             <div className="lg:col-span-2">
               <h2 className="text-2xl font-bold mb-2" style={{ color: 'var(--text-heading)' }}>Risk profile</h2>
-              <p className="text-sm mb-8" style={{ color: 'var(--text-muted)' }}>
-                Composite risk assessment across four dimensions. Updated quarterly.
+              <p className="text-sm mb-6" style={{ color: 'var(--text-muted)' }}>
+                Taken from official lists and independent public indices. Each value shows its source and date.
               </p>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-6">
-                <RiskMeter label="Political Risk" band={country.political_risk} />
-                <RiskMeter label="Economic Risk" band={country.economic_risk} />
-                <RiskMeter label="Sanctions Exposure" band={country.sanctions_risk} />
-                <RiskMeter label="AML / FATF" band={country.aml_risk} />
-              </div>
-
-              {/* Composite */}
-              <div className="mt-10 p-6 rounded-xl" style={{ backgroundColor: 'var(--bg-subtle)', border: '1px solid var(--bg-border)' }}>
-                <div className="flex items-center justify-between mb-3">
-                  <span className="text-sm font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
-                    Composite risk score
-                  </span>
-                  {country.risk_band && <RiskTrafficLight band={country.risk_band} />}
+              {risk ? (
+                <div className="rounded-xl overflow-hidden" style={{ border: '1px solid var(--bg-border)' }}>
+                  <RiskRow
+                    label="FATF status"
+                    value={risk.fatf === 'black' ? 'High-risk — call for action ("black list")' : risk.fatf === 'grey' ? 'Under increased monitoring ("grey list")' : 'Not listed'}
+                    level={risk.fatf === 'black' ? 'high' : risk.fatf === 'grey' ? 'medium' : 'low'}
+                    source={SOURCES.fatf}
+                  />
+                  <RiskRow
+                    label="EU high-risk third country"
+                    value={risk.euHighRisk ? 'Listed — enhanced due diligence required' : isEu ? 'Not applicable (EU member state)' : 'Not listed'}
+                    level={risk.euHighRisk ? 'high' : 'low'}
+                    source={SOURCES.eu}
+                  />
+                  <RiskRow
+                    label="Country sanctions programmes"
+                    value={risk.sanctions.length ? `Active: ${risk.sanctions.join(' · ')}` : 'None country-wide (EU / UN / OFAC)'}
+                    note={risk.sanctions.length ? 'Scope varies by programme — screen each counterparty.' : 'Individual listings may still apply — screen each counterparty.'}
+                    level={risk.sanctions.length ? 'high' : 'low'}
+                    source={SOURCES.sanctions}
+                  />
+                  <RiskRow
+                    label="Basel AML Index"
+                    value={risk.basel !== null ? `${risk.basel.toFixed(2)} / 10 · rank ${risk.baselRank} of ${SOURCES.basel.total}` : 'Not ranked in the Public Edition'}
+                    note="0 = lowest money-laundering risk, 10 = highest. Rank 1 is highest risk."
+                    level={risk.basel !== null ? baselLevel(risk.basel) : null}
+                    source={SOURCES.basel}
+                  />
+                  <RiskRow
+                    label="Corruption Perceptions Index"
+                    value={risk.cpi !== null ? `${risk.cpi} / 100 · rank ${risk.cpiRank} of ${SOURCES.cpi.total}` : 'Not scored'}
+                    note="0 = highly corrupt, 100 = very clean."
+                    level={risk.cpi !== null ? cpiLevel(risk.cpi) : null}
+                    source={SOURCES.cpi}
+                  />
                 </div>
-                <div className="flex items-baseline gap-3">
-                  <span className="text-5xl font-extrabold" style={{ color: 'var(--text-heading)' }}>
-                    {country.risk_score ?? '—'}
-                  </span>
-                  <span className="text-base" style={{ color: 'var(--text-muted)' }}>/ 100</span>
-                </div>
-              </div>
+              ) : (
+                <p className="text-sm" style={{ color: 'var(--text-muted)' }}>Public risk indicators are not yet available for {country.name}.</p>
+              )}
             </div>
 
             {/* Side facts */}
             <aside className="space-y-4">
               <FactCard icon={<Globe className="w-4 h-4" />} label="Region" value={`${country.region}${country.subregion ? ' · ' + country.subregion : ''}`} />
-              <FactCard icon={<TrendingUp className="w-4 h-4" />} label="Business climate" value={country.business_climate_score ? `${country.business_climate_score} / 100` : 'N/A'} />
               <FactCard icon={<ShieldCheck className="w-4 h-4" />} label="Currency" value={country.currency_code ?? 'N/A'} />
               <FactCard icon={<AlertTriangle className="w-4 h-4" />} label="ISO code" value={country.iso2 ?? country.code} />
             </aside>
@@ -254,6 +270,36 @@ function FactCard({ icon, label, value }: { icon: React.ReactNode; label: string
         <div className="text-[10px] uppercase tracking-wider font-semibold" style={{ color: 'var(--text-muted)' }}>{label}</div>
         <div className="text-sm font-semibold truncate" style={{ color: 'var(--text-heading)' }}>{value}</div>
       </div>
+    </div>
+  );
+}
+
+const EU_MEMBERS = new Set(['AT','BE','BG','HR','CY','CZ','DK','EE','FI','FR','DE','GR','HU','IE','IT','LV','LT','LU','MT','NL','PL','PT','RO','SK','SI','ES','SE']);
+
+const LEVEL_STYLE: Record<Level, { bg: string; fg: string; label: string }> = {
+  low: { bg: 'hsl(142 70% 94%)', fg: 'hsl(142 70% 28%)', label: 'Low' },
+  medium: { bg: 'hsl(38 92% 92%)', fg: 'hsl(32 90% 32%)', label: 'Medium' },
+  high: { bg: 'hsl(0 84% 94%)', fg: 'hsl(0 72% 38%)', label: 'High' },
+};
+
+function RiskRow({ label, value, note, level, source }: {
+  label: string; value: string; note?: string; level: Level | null;
+  source: { name: string; date: string; url: string };
+}) {
+  const st = level ? LEVEL_STYLE[level] : null;
+  return (
+    <div className="p-4 grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-2 sm:gap-4 border-b last:border-b-0" style={{ borderColor: 'var(--bg-border)' }}>
+      <div className="min-w-0">
+        <div className="text-[11px] uppercase tracking-wider font-semibold" style={{ color: 'var(--text-muted)' }}>{label}</div>
+        <div className="text-sm font-semibold mt-0.5 tabular-nums" style={{ color: 'var(--text-heading)' }}>{value}</div>
+        {note && <div className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>{note}</div>}
+        <a href={source.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs mt-1.5 hover:underline" style={{ color: 'var(--flag-accent)' }}>
+          Source: {source.name} · {source.date} <ExternalLink className="w-3 h-3" />
+        </a>
+      </div>
+      {st && (
+        <span className="self-start text-xs font-semibold px-2.5 py-1 rounded-full" style={{ backgroundColor: st.bg, color: st.fg }}>{st.label}</span>
+      )}
     </div>
   );
 }
