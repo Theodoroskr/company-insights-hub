@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
-import { Search, ExternalLink, FileText, Award } from 'lucide-react';
+import { Search, ExternalLink, FileText, Award, Landmark, ChevronRight } from 'lucide-react';
 import PageLayout from '../components/layout/PageLayout';
 import SaveCompanyButton from '../components/company/SaveCompanyButton';
 import StatusBadge from '../components/ui/StatusBadge';
@@ -423,185 +423,96 @@ export default function SearchResultsPage() {
                     : <EmptyState message="No Companies yet" />
             )}
 
-            {/* Results list */}
+            {/* Results list — dense registry table */}
             {filtered.length > 0 && (
-              <div className="space-y-3">
+              <div className="rounded-lg border overflow-hidden" style={{ borderColor: 'var(--bg-border)', backgroundColor: '#fff' }}>
+                <div
+                  className="hidden md:grid grid-cols-[minmax(0,1fr)_140px_120px_90px_190px] gap-4 px-4 py-2 text-[11px] font-semibold uppercase tracking-wider border-b"
+                  style={{ color: 'var(--text-muted)', backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--bg-border)' }}
+                >
+                  <span>Company</span><span>Jurisdiction</span><span>Reg. No.</span><span>Status</span><span className="text-right">Actions</span>
+                </div>
+                <ul>
                   {filtered.map((company) => {
                     // Cyprus registrar certificates only apply to Cyprus companies
                     const entityType = company.country_code?.toUpperCase() === 'CY' && certificatesAvailableFor(company.country_code, certCountries)
                       ? legalFormToEntityType(company.legal_form, company.reg_no)
                       : null;
-                    const topCerts = entityType ? getPrimaryCertificatesForEntity(entityType, 3) : [];
-
+                    const profileUrl = `/company/${company.slug ?? company.id}`;
+                    const code = company.country_code?.toUpperCase();
                     return (
-                      <div
+                      <li
                         key={company.id}
-                        className="rounded-lg border p-4 cursor-pointer transition-all hover:shadow-sm group"
-                        style={{ borderColor: 'var(--bg-border)', backgroundColor: '#fff' }}
-                        onClick={() => navigate(`/company/${company.slug ?? company.id}`)}
-                        onMouseEnter={(e) =>
-                          (e.currentTarget.style.borderColor = 'var(--brand-accent)')
-                        }
-                        onMouseLeave={(e) =>
-                          (e.currentTarget.style.borderColor = 'var(--bg-border)')
-                        }
+                        data-testid="search-result-row"
+                        className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_140px_120px_90px_190px] gap-x-4 gap-y-1.5 px-4 py-3 border-b last:border-b-0 items-center cursor-pointer transition-colors hover:bg-[var(--bg-subtle)]"
+                        style={{ borderColor: 'var(--bg-border)' }}
+                        onClick={() => navigate(profileUrl)}
                       >
-                        <div className="flex items-start justify-between gap-4">
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-start gap-2">
-                              <h3
-                                className="text-base font-semibold truncate flex-1"
-                                style={{ color: 'var(--text-heading)' }}
-                              >
-                                {company.name}
-                              </h3>
-                              <SaveCompanyButton companyId={company.id} variant="icon" />
-                            </div>
-                            <div
-                              className="flex flex-wrap items-center gap-1.5 mt-1 text-sm"
-                              style={{ color: 'var(--text-muted)' }}
+                        <div className="min-w-0">
+                          <Link
+                            to={profileUrl}
+                            onClick={(e) => e.stopPropagation()}
+                            className="block text-sm font-semibold truncate hover:underline"
+                            style={{ color: 'var(--text-heading)' }}
+                          >
+                            {company.name}
+                          </Link>
+                          <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                            <span
+                              className="inline-flex items-center gap-1 whitespace-nowrap text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded border"
+                              style={{ borderColor: 'var(--bg-border)', color: 'var(--text-muted)' }}
+                              title="Data sourced from the official company register"
                             >
-                              <span>{getCountryName(company.country_code)}</span>
-                              {company.reg_no && (
-                                <>
-                                  <span>·</span>
-                                  <span>Reg: {company.reg_no}</span>
-                                </>
-                              )}
-                              {company.legal_form && (
-                                <>
-                                  <span>·</span>
-                                  <span>{company.legal_form}</span>
-                                </>
-                              )}
-                              {company.status && (
-                                <>
-                                  <span>·</span>
-                                  <StatusBadge status={company.status} />
-                                </>
-                              )}
-                            </div>
-
-                            {/* Available certificates for this entity type */}
-                            {topCerts.length > 0 && (
-                              <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                                <span className="text-xs font-medium flex items-center gap-1" style={{ color: 'var(--text-muted)' }}>
-                                  <Award className="w-3 h-3" />
-                                  Available:
-                                </span>
-                                {topCerts.map((cert) => (
-                                  <span
-                                    key={cert.slug}
-                                    className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border"
-                                    style={{
-                                      borderColor: 'var(--brand-accent)',
-                                      color: 'var(--brand-accent)',
-                                      backgroundColor: 'rgba(59,130,246,0.06)',
-                                    }}
-                                  >
-                                    <FileText className="w-3 h-3" />
-                                    {cert.name.replace('Certificate of ', '')}
-                                  </span>
-                                ))}
-                                <span
-                                  className="text-xs font-medium"
-                                  style={{ color: 'var(--brand-accent)' }}
-                                >
-                                  +more
-                                </span>
-                              </div>
-                            )}
-                          </div>
-
-                          <div className="hidden sm:flex flex-col items-end gap-2 shrink-0">
-                            {entityType && (
-                              <span
-                                className="text-xs px-2 py-0.5 rounded-full font-medium"
-                                style={{
-                                  backgroundColor: 'var(--bg-subtle)',
-                                  color: 'var(--text-muted)',
-                                }}
-                              >
-                                {entityTypeLabels[entityType]}
-                              </span>
+                              <Landmark className="w-3 h-3" aria-hidden />
+                              Official register · {code}
+                            </span>
+                            {company.legal_form && (
+                              <span className="text-xs truncate" style={{ color: 'var(--text-muted)' }}>{company.legal_form}</span>
                             )}
                             {entityType && (
-                              <Button variant="ghost"
-                                className="px-4 py-2 rounded text-sm font-medium text-white transition-all active:scale-95"
-                                style={{
-                                  backgroundColor: 'var(--brand-accent)',
-                                  borderRadius: '6px',
-                                }}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  const params = new URLSearchParams({
-                                    entity: entityType,
-                                    companyName: company.name,
-                                    ...(company.reg_no ? { regNo: company.reg_no } : {}),
-                                  });
-                                  navigate(`/certificates?${params.toString()}`);
-                                }}
-                              >
-                                Order Certificates
-                              </Button>
+                              <span className="text-xs" style={{ color: 'var(--text-muted)' }}>· Certificates available</span>
                             )}
-                            <Button variant="ghost"
-                              className="px-4 py-2 rounded text-sm font-medium border transition-all group-hover:bg-opacity-10"
-                              style={{
-                                borderColor: 'var(--brand-accent)',
-                                color: 'var(--brand-accent)',
-                                borderRadius: '6px',
-                              }}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                navigate(`/company/${company.slug ?? company.id}`);
-                              }}
-                            >
-                              View Profile →
-                            </Button>
-                          </div>
-
-                          {/* Mobile buttons */}
-                          <div className="flex sm:hidden items-center gap-2 mt-3">
-                            {entityType && (
-                              <Button variant="ghost"
-                                className="flex-1 px-3 py-2 rounded text-xs font-medium text-white transition-all active:scale-95"
-                                style={{
-                                  backgroundColor: 'var(--brand-accent)',
-                                  borderRadius: '6px',
-                                }}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  const params = new URLSearchParams({
-                                    entity: entityType,
-                                    companyName: company.name,
-                                    ...(company.reg_no ? { regNo: company.reg_no } : {}),
-                                  });
-                                  navigate(`/certificates?${params.toString()}`);
-                                }}
-                              >
-                                Order Certificates
-                              </Button>
-                            )}
-                            <Button variant="ghost"
-                              className="flex-1 px-3 py-2 rounded text-xs font-medium border transition-all"
-                              style={{
-                                borderColor: 'var(--brand-accent)',
-                                color: 'var(--brand-accent)',
-                                borderRadius: '6px',
-                              }}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                navigate(`/company/${company.slug ?? company.id}`);
-                              }}
-                            >
-                              View Profile
-                            </Button>
                           </div>
                         </div>
-                      </div>
+                        <div className="text-xs md:text-sm" style={{ color: 'var(--text-body)' }}>
+                          {getCountryName(company.country_code)}
+                        </div>
+                        <div className="text-xs md:text-sm font-mono tabular-nums" style={{ color: 'var(--text-heading)' }}>
+                          {company.reg_no ?? '—'}
+                        </div>
+                        <div>{company.status ? <StatusBadge status={company.status} /> : <span className="text-xs" style={{ color: 'var(--text-muted)' }}>—</span>}</div>
+                        <div className="flex items-center gap-1.5 md:justify-end">
+                          <SaveCompanyButton companyId={company.id} variant="icon" />
+                          {entityType && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="h-8 text-xs"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                const params = new URLSearchParams({
+                                  entity: entityType,
+                                  companyName: company.name,
+                                  ...(company.reg_no ? { regNo: company.reg_no } : {}),
+                                });
+                                navigate(`/certificates?${params.toString()}`);
+                              }}
+                            >
+                              Certificates
+                            </Button>
+                          )}
+                          <Button
+                            size="sm"
+                            className="h-8 text-xs"
+                            onClick={(e) => { e.stopPropagation(); navigate(profileUrl); }}
+                          >
+                            View company <ChevronRight className="w-3.5 h-3.5" aria-hidden />
+                          </Button>
+                        </div>
+                      </li>
                     );
                   })}
+                </ul>
               </div>
             )}
 
