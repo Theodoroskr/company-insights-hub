@@ -26,7 +26,7 @@ export default function PricingPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [modalProduct, setModalProduct] = useState<Product | null>(null);
-  const [view, setView] = useState<'payg' | 'bundles'>('payg');
+  const [view, setView] = useState<'payg' | 'bundles'>(() => new URLSearchParams(window.location.search).get('view') === 'bundles' ? 'bundles' : 'payg');
 
   useEffect(() => {
     if (!tenant?.id) return;

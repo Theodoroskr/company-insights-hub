@@ -262,7 +262,7 @@ export default function CountryDashboardPage() {
                 <div className="text-xs uppercase tracking-wider mb-1" style={{ color: 'rgba(255,255,255,0.7)' }}>From</div>
                 <div className="text-5xl font-extrabold mb-4">{formatEur(Math.min(...CREDIT_BUNDLES.map((t) => t.pay)), 0)}</div>
                 <Link
-                  to="/pricing"
+                  to="/pricing?view=bundles"
                   className="inline-block px-6 py-3 rounded-lg font-semibold text-sm transition-all hover:scale-105"
                   style={{ backgroundColor: '#fff', color: 'var(--flag-hero)' }}
                 >
