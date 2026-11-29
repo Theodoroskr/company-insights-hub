@@ -6,6 +6,7 @@ describe('countryRisk', () => {
     expect(getCountryRisk('IR')?.fatf).toBe('black');
     expect(getCountryRisk('VN')?.fatf).toBe('grey');
     expect(getCountryRisk('BG')?.fatf).toBe('none'); // removed Oct 2026
+    expect(getCountryRisk('RU')?.fatf).toBe('suspended');
     expect(getCountryRisk('RU')?.euHighRisk).toBe(true);
     expect(getCountryRisk('AE')?.euHighRisk).toBe(false); // removed 2025
   });

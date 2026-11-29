@@ -2,7 +2,7 @@
  * Country risk indicators taken from public sources. Each value is shown with
  * its source and date. Update SOURCES dates whenever a list is refreshed.
  */
-export type FatfStatus = 'black' | 'grey' | 'none';
+export type FatfStatus = 'black' | 'grey' | 'suspended' | 'none';
 export type SanctionsAuthority = 'EU' | 'UN' | 'OFAC';
 
 export interface CountryRisk {
@@ -95,7 +95,7 @@ export const COUNTRY_RISK: Record<string, CountryRisk> = {
   PT: { fatf: 'none', euHighRisk: false, sanctions: [], basel: 3.83, baselRank: 166, cpi: 56, cpiRank: 46 },
   QA: { fatf: 'none', euHighRisk: false, sanctions: [], basel: 5.25, baselRank: 86, cpi: 58, cpiRank: 41 },
   RO: { fatf: 'none', euHighRisk: false, sanctions: [], basel: 4.81, baselRank: 114, cpi: 45, cpiRank: 70 },
-  RU: { fatf: 'none', euHighRisk: true, sanctions: ['EU', 'OFAC'], basel: null, baselRank: null, cpi: 22, cpiRank: 157 },
+  RU: { fatf: 'suspended', euHighRisk: true, sanctions: ['EU', 'OFAC'], basel: null, baselRank: null, cpi: 22, cpiRank: 157 },
   SA: { fatf: 'none', euHighRisk: false, sanctions: [], basel: 5.87, baselRank: 50, cpi: 57, cpiRank: 45 },
   RS: { fatf: 'none', euHighRisk: false, sanctions: ['OFAC'], basel: 5.21, baselRank: 88, cpi: 33, cpiRank: 116 },
   SG: { fatf: 'none', euHighRisk: false, sanctions: [], basel: 4.73, baselRank: 122, cpi: 84, cpiRank: 3 },

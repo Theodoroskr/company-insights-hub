@@ -144,8 +144,9 @@ export default function CountryDashboardPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-2">
                   <RiskRow
                     label="FATF status"
-                    value={risk.fatf === 'black' ? 'High-risk — call for action ("black list")' : risk.fatf === 'grey' ? 'Under increased monitoring ("grey list")' : 'Not listed'}
-                    level={risk.fatf === 'black' ? 'high' : risk.fatf === 'grey' ? 'medium' : 'low'}
+                    value={risk.fatf === 'black' ? 'High-risk — call for action ("black list")' : risk.fatf === 'grey' ? 'Under increased monitoring ("grey list")' : risk.fatf === 'suspended' ? 'Membership suspended' : 'Not listed'}
+                    level={risk.fatf === 'black' || risk.fatf === 'suspended' ? 'high' : risk.fatf === 'grey' ? 'medium' : 'low'}
+                    note={risk.fatf === 'suspended' ? 'FATF suspended this country\'s membership in February 2023. It is not on the FATF lists, but treat as high risk.' : undefined}
                     source={SOURCES.fatf}
                   />
                   <RiskRow
