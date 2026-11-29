@@ -1391,6 +1391,20 @@ export type Database = {
         Args: { _period_start: string }
         Returns: number
       }
+      get_country_risk_override: {
+        Args: { _code: string }
+        Returns: {
+          basel: number
+          basel_rank: number
+          country_code: string
+          cpi: number
+          cpi_rank: number
+          eu_high_risk: boolean
+          fatf: string
+          sanctions: string[]
+          updated_at: string
+        }[]
+      }
       get_my_role: { Args: never; Returns: string }
       has_permission: {
         Args: { _need_edit?: boolean; _section: string; _user_id: string }

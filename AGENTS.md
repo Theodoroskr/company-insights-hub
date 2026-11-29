@@ -19,7 +19,6 @@ Technical rules for this project.
 - Investigation requests for companies not in the directory create a placeholder row via SECURITY DEFINER `create_investigation_company` (signed-in only, icg_code prefixed `INV:`) — companies stay client-read-only; these items are fulfilled manually by staff.
 - A trigger on `user_roles` (`prevent_self_super_admin_removal`) blocks signed-in users from deleting or changing their own `super_admin` row — prevents admins locking themselves out via the Customers role dropdown.
 - Global report pricing/SLA by subject-company country via `src/lib/regionalPricing.ts` — consistent regional terms.
-- Admin Order Status shares `orders` access; delivery from reports/screening.
 - Checkout persists orders and all lines atomically via `create_checkout_order`; derive ownership only from `auth.uid()` so guests need no parent-order SELECT.
 - Search scope: `src/lib/searchCountries.ts` + URL country codes; country tenants override scope (no silent fallback).
 - Customer-facing UI uses Lucide icons, never emoji glyphs, and solid navy heroes without gradient/mesh/glow effects; homepage trust strip (RegistryStatusBar) shows only figures derived from real data — keeps an institutional, non-template look.
@@ -27,5 +26,5 @@ Technical rules for this project.
 - Country pages take hero/accent colours from the flag via `src/lib/flagTheme.ts` (user-requested navy exception).
 - Country risk on /country/:code comes only from `src/lib/countryRisk.ts` (FATF, EU high-risk list, EU/UN/OFAC programmes, Basel AML Index, CPI) with source + date per value; old `countries` risk columns unused.
 - Monthly `check-risk-sources` fingerprints source pages (`risk_source_snapshots`), alerts super_admins; values stay human-reviewed — pages can't be parsed reliably.
-- App.tsx routes: React.lazy + one Suspense (HomePage eager).
 - Country risk: `countryRisk.ts` = defaults; staff rows in `country_risk_overrides` (section `risk`) override via `useCountryRisk` — no code edits per alert.
+- Public risk overrides via SECURITY DEFINER `get_country_risk_override` (no note/updated_by); table SELECT is risk-staff only.

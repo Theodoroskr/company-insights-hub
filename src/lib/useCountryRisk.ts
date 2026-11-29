@@ -10,8 +10,8 @@ export function useCountryRisk(iso2?: string | null): CountryRisk | null {
     enabled: !!cc,
     staleTime: 5 * 60_000,
     queryFn: async () => {
-      const { data } = await supabase.from('country_risk_overrides').select('*').eq('country_code', cc!).maybeSingle();
-      return (data as RiskOverrideRow | null) ?? null;
+      const { data } = await supabase.rpc('get_country_risk_override', { _code: cc! });
+      return ((data as unknown as RiskOverrideRow[] | null)?.[0]) ?? null;
     },
   });
   return applyRiskOverride(getCountryRisk(cc), data);
