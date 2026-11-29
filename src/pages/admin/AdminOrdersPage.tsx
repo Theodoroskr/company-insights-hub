@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { Search, RefreshCw, Clock } from 'lucide-react';
+import { Search, RefreshCw, CheckCircle2, XCircle } from 'lucide-react';
+import { toast } from '@/hooks/use-toast';
 import AdminLayout from '../../components/layout/AdminLayout';
 import CheckNowButton from '../../components/orders/CheckNowButton';
 import { supabase } from '@/integrations/supabase/client';
@@ -27,7 +28,7 @@ interface OrderItem {
   product_name: string | null;
 }
 
-const STATUS_OPTS = ['all', 'pending', 'paid', 'completed', 'failed', 'refunded'];
+const STATUS_OPTS = ['all', 'pending', 'paid', 'processing', 'completed', 'failed', 'refunded', 'cancelled'];
 
 function SlaChip({ deadline }: { deadline: string | null }) {
   if (!deadline) return <span className="text-muted-foreground text-xs">—</span>;
@@ -51,7 +52,10 @@ const statusColor: Record<string, string> = {
   completed: 'bg-green-100 text-green-800',
   failed: 'bg-red-100 text-red-800',
   refunded: 'bg-gray-100 text-gray-700',
+  cancelled: 'bg-gray-100 text-gray-700',
 };
+
+const statusLabel = (s: string) => s === 'completed' ? 'Delivered' : s.charAt(0).toUpperCase() + s.slice(1);
 
 export default function AdminOrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
@@ -105,6 +109,35 @@ export default function AdminOrdersPage() {
     );
   });
 
+  const [busy, setBusy] = useState<string | null>(null);
+
+  const changeStatus = async (order: Order, action: 'deliver' | 'cancel') => {
+    const ref = `#${order.order_ref}`;
+    let reason: string | null = null;
+    if (action === 'deliver') {
+      if (!confirm(`Mark order ${ref} as delivered? All its items will be marked completed.`)) return;
+    } else {
+      reason = prompt(`Cancel order ${ref}? Enter a reason (required). No refund is issued automatically.`);
+      if (!reason?.trim()) return;
+    }
+    setBusy(order.id);
+    const status = action === 'deliver' ? 'completed' : 'cancelled';
+    const { error } = await supabase.from('orders').update({ status }).eq('id', order.id);
+    if (!error && order.items.length) {
+      const { error: itemErr } = await supabase.from('order_items').update({ fulfillment_status: status }).eq('order_id', order.id);
+      if (itemErr) toast({ title: 'Items not updated', description: itemErr.message, variant: 'destructive' });
+    }
+    if (error) {
+      toast({ title: 'Could not update order', description: error.message, variant: 'destructive' });
+    } else {
+      const { data: s } = await supabase.auth.getSession();
+      await supabase.from('audit_logs').insert({ user_id: s.session?.user.id, action: action === 'deliver' ? 'order_marked_delivered' : 'order_cancelled', entity_type: 'order', entity_id: order.id, payload: { order_ref: order.order_ref, previous_status: order.status, reason } });
+      toast({ title: action === 'deliver' ? `Order ${ref} marked delivered` : `Order ${ref} cancelled` });
+      await fetchOrders();
+    }
+    setBusy(null);
+  };
+
   const minSla = (items: OrderItem[]) => {
     const deadlines = items.map(i => i.sla_deadline).filter(Boolean) as string[];
     if (!deadlines.length) return null;
@@ -138,7 +171,7 @@ export default function AdminOrdersPage() {
             onChange={e => setStatusFilter(e.target.value)}
             className="border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring bg-background"
           >
-            {STATUS_OPTS.map(s => <option key={s} value={s}>{s === 'all' ? 'All statuses' : s.charAt(0).toUpperCase() + s.slice(1)}</option>)}
+            {STATUS_OPTS.map(s => <option key={s} value={s}>{s === 'all' ? 'All statuses' : statusLabel(s)}</option>)}
           </select>
         </div>
 
@@ -178,7 +211,7 @@ export default function AdminOrdersPage() {
                       </td>
                       <td className="px-4 py-3">
                         <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-medium capitalize ${statusColor[order.status] ?? 'bg-gray-100 text-gray-700'}`}>
-                          {order.status}
+                          {statusLabel(order.status)}
                         </span>
                       </td>
                       <td className="px-4 py-3 font-semibold tabular-nums">€{order.total.toFixed(2)}</td>
@@ -189,6 +222,16 @@ export default function AdminOrdersPage() {
                         <Link to={`/admin/orders/${order.id}`} className="text-xs px-2 py-1 border rounded hover:bg-muted transition-colors">
                           View
                         </Link>
+                        {!['completed', 'cancelled', 'refunded'].includes(order.status) && (
+                          <>
+                            <button disabled={busy === order.id} onClick={() => changeStatus(order, 'deliver')} className="ml-1 inline-flex items-center gap-1 text-xs px-2 py-1 border rounded hover:bg-muted transition-colors disabled:opacity-50" title="Mark delivered">
+                              <CheckCircle2 className="h-3 w-3" />Delivered
+                            </button>
+                            <button disabled={busy === order.id} onClick={() => changeStatus(order, 'cancel')} className="ml-1 inline-flex items-center gap-1 text-xs px-2 py-1 border rounded text-destructive hover:bg-destructive/5 transition-colors disabled:opacity-50" title="Cancel order">
+                              <XCircle className="h-3 w-3" />Cancel
+                            </button>
+                          </>
+                        )}
                         {order.items.filter(i => ['submitted', 'processing'].includes(i.fulfillment_status)).map(i => (
                           <CheckNowButton key={i.id} orderItemId={i.id} />
                         ))}
