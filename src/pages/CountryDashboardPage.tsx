@@ -109,7 +109,7 @@ export default function CountryDashboardPage() {
             <p className="text-xs uppercase tracking-wider mb-3" style={{ color: 'rgba(255,255,255,0.6)' }}>
               Search any company in {country.name}
             </p>
-            <SearchWidget size="hero" isGlobal={false} />
+            <SearchWidget size="hero" isGlobal={false} defaultCountry={country.code} />
           </div>
         </div>
       </section>

@@ -113,7 +113,7 @@ export default function SearchWidget({
       if (!tenant) return;
       setIsSearching(true);
       try {
-        const countriesToSearch = resolveSearchCountries(selectedCountry, isGlobal ? null : tenant.country_code);
+        const countriesToSearch = resolveSearchCountries(selectedCountry, isGlobal ? null : (defaultCountry || tenant.country_code));
 
         const calls: Array<Promise<{ data: any; error: any }>> = countriesToSearch.map((cc) =>
           supabase.functions.invoke('search-companies', {
@@ -159,7 +159,7 @@ export default function SearchWidget({
 
     runSearch();
     return () => { cancelled = true; };
-  }, [debouncedQuery, selectedCountry, tenant, isGlobal]);
+  }, [debouncedQuery, selectedCountry, tenant, isGlobal, defaultCountry]);
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -179,7 +179,7 @@ export default function SearchWidget({
       setShowAllCountries(true);
       return;
     }
-    const country = resolveSearchCountries(selectedCountry, isGlobal ? null : tenant?.country_code)[0];
+    const country = resolveSearchCountries(selectedCountry, isGlobal ? null : (defaultCountry || tenant?.country_code))[0];
     if (!country) return;
     setShowResults(false);
     if (onSearch) {
@@ -189,7 +189,7 @@ export default function SearchWidget({
       params.set('country', country);
       navigate(`/company/search?${params.toString()}`);
     }
-  }, [query, selectedCountry, onSearch, navigate, isGlobal, tenant?.country_code]);
+  }, [query, selectedCountry, onSearch, navigate, isGlobal, tenant?.country_code, defaultCountry]);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (!showResults || results.length === 0) {
@@ -228,11 +228,11 @@ export default function SearchWidget({
   // - Single-tenant (e.g. Cyprus): always the tenant's home country, locked.
   // - Global tenant (ICW): whatever the user picked, or null = "Choose country".
   const activeCountryCode = !isGlobal
-    ? tenant?.country_code ?? null
+    ? (defaultCountry || tenant?.country_code) ?? null
     : selectedCountry || null;
 
   const activeCountry = activeCountryCode
-    ? countries.find((x) => x.code === activeCountryCode) ?? null
+    ? countries.find((x) => x.code.toUpperCase() === activeCountryCode.toUpperCase()) ?? null
     : null;
 
   const isHero = size === 'hero';

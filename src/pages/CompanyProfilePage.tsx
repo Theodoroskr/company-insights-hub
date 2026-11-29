@@ -428,6 +428,46 @@ function CertificateMultiSelect({
   );
 }
 
+
+// ── Dossier summary panel ─────────────────────────────────────
+function registryName(cc: string): string {
+  const c = cc.toUpperCase();
+  if (c === 'GB') return 'Companies House';
+  if (c === 'CY') return 'Registrar of Companies';
+  return 'National commercial register';
+}
+
+function DossierSummary({ company, countryInfo }: { company: Company; countryInfo?: { name: string; flag_emoji?: string | null; code: string } }) {
+  const raw = (company.raw_source_json ?? null) as { incorporated_on?: string; date_of_creation?: string } | null;
+  const inc = raw?.incorporated_on ?? raw?.date_of_creation;
+  const cc = company.country_code.toUpperCase();
+  const cells: Array<[string, React.ReactNode]> = [
+    ['Registration No.', company.reg_no ? <span className="font-mono tabular-nums">{company.reg_no}</span> : '—'],
+    ['Legal form', company.legal_form || '—'],
+    ['Jurisdiction', <span>{countryInfo?.name ?? cc} <span className="font-mono text-xs" style={{ color: 'var(--text-muted)' }}>{cc}</span></span>],
+    ['Incorporated', inc ? <span className="font-mono tabular-nums">{formatDate(inc)}</span> : '—'],
+  ];
+  return (
+    <section aria-label="Dossier summary" className="mt-3 rounded-lg border" style={{ borderColor: 'var(--bg-border)', backgroundColor: '#fff' }}>
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 border-b text-xs" style={{ borderColor: 'var(--bg-border)', backgroundColor: 'var(--bg-subtle)' }}>
+        <span className="inline-flex items-center gap-2 font-semibold uppercase tracking-wider" style={{ color: 'var(--text-heading)' }}>
+          <ShieldCheck className="w-3.5 h-3.5" style={{ color: 'var(--brand-accent)' }} aria-hidden />
+          Official register · {cc}
+        </span>
+        <span style={{ color: 'var(--text-muted)' }}>Source: {registryName(cc)}{countryInfo ? `, ${countryInfo.name}` : ''}</span>
+      </div>
+      <dl className="grid grid-cols-2 md:grid-cols-4">
+        {cells.map(([label, value], i) => (
+          <div key={label} className={`px-4 py-3 ${i > 0 ? 'md:border-l' : ''} ${i % 2 ? 'border-l md:border-l' : ''} ${i > 1 ? 'border-t md:border-t-0' : ''}`} style={{ borderColor: 'var(--bg-border)' }}>
+            <dt className="text-[11px] uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>{label}</dt>
+            <dd className="mt-1 text-sm font-medium" style={{ color: 'var(--text-heading)' }}>{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
 // ── Main page ─────────────────────────────────────────────────
 
 export default function CompanyProfilePage() {
@@ -949,24 +989,13 @@ export default function CompanyProfilePage() {
                 )}
               </div>
 
-              <div
-                className="flex flex-wrap gap-4 text-sm"
-                style={{ color: 'var(--text-muted)' }}
-              >
-                {company.reg_no && <span>Reg. No. <span className="font-mono tabular-nums" style={{ color: 'var(--text-heading)' }}>{company.reg_no}</span></span>}
-                {company.legal_form && <span>{company.legal_form}</span>}
-                {countryInfo && (
-                  <span>
-                    {countryInfo.flag_emoji} {countryInfo.name}
-                  </span>
-                )}
-              </div>
+              <DossierSummary company={viewCompany} countryInfo={countryInfo} />
 
-              <p className="text-xs italic mt-3" style={{ color: 'var(--text-muted)' }}>
-                Data sourced from official registry · Last updated:{' '}
-                {formatDate(company.cached_at)}{' '}
+              <p className="text-xs mt-3" style={{ color: 'var(--text-muted)' }}>
+                Last registry refresh:{' '}
+                <span className="font-mono tabular-nums">{formatDate(company.cached_at)}</span>{' '}
                 <button
-                  className="ml-1 not-italic hover:underline disabled:opacity-50"
+                  className="ml-1 hover:underline disabled:opacity-50"
                   style={{ color: 'var(--brand-accent)' }}
                   onClick={handleFreshDataRequest}
                   disabled={isRefreshing}
