@@ -42,7 +42,7 @@ export default function AccountInvoicesPage() {
   const [buyer, setBuyer] = useState<InvoiceData['buyer']>({});
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
 
   useEffect(() => {
     async function load() {
@@ -125,9 +125,10 @@ export default function AccountInvoicesPage() {
 
   const sorted = useMemo(() => {
     return [...invoices].sort((a, b) => {
-      const refA = a.order_ref ?? '';
-      const refB = b.order_ref ?? '';
-      return sortDir === 'asc' ? refA.localeCompare(refB) : refB.localeCompare(refA);
+      const tA = a.created_at ? new Date(a.created_at).getTime() : 0;
+      const tB = b.created_at ? new Date(b.created_at).getTime() : 0;
+      const diff = tA - tB || (a.order_ref ?? '').localeCompare(b.order_ref ?? '');
+      return sortDir === 'asc' ? diff : -diff;
     });
   }, [invoices, sortDir]);
 
@@ -195,9 +196,9 @@ export default function AccountInvoicesPage() {
             <thead>
               <tr style={{ backgroundColor: 'var(--bg-subtle)', borderBottom: '1px solid var(--bg-border)' }}>
                 {[
-                  { label: 'Invoice Date', key: null },
+                  { label: 'Invoice Date', key: 'date' },
                   { label: 'Price', key: null },
-                  { label: 'Invoice Number', key: 'ref' },
+                  { label: 'Invoice Number', key: null },
                   { label: 'Report Name', key: null },
                   { label: 'Delivery Speed', key: null },
                   { label: '', key: null },
@@ -207,7 +208,7 @@ export default function AccountInvoicesPage() {
                     className="px-4 py-3 text-left font-semibold text-xs uppercase tracking-wide"
                     style={{ color: 'var(--text-muted)' }}
                   >
-                    {key === 'ref' ? (
+                    {key === 'date' ? (
                       <button
                         type="button"
                         className="flex items-center gap-1 uppercase tracking-wide"

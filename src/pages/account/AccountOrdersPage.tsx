@@ -103,9 +103,10 @@ export default function AccountOrdersPage() {
 
   const sorted = useMemo(() => {
     return [...filtered].sort((a, b) => {
-      const refA = a.order_ref ?? '';
-      const refB = b.order_ref ?? '';
-      return sortDir === 'desc' ? refB.localeCompare(refA) : refA.localeCompare(refB);
+      const tA = a.created_at ? new Date(a.created_at).getTime() : 0;
+      const tB = b.created_at ? new Date(b.created_at).getTime() : 0;
+      const diff = tA - tB || (a.order_ref ?? '').localeCompare(b.order_ref ?? '');
+      return sortDir === 'desc' ? -diff : diff;
     });
   }, [filtered, sortDir]);
 
@@ -156,8 +157,8 @@ export default function AccountOrdersPage() {
               <tr style={{ backgroundColor: 'var(--bg-subtle)', borderBottom: '1px solid var(--bg-border)' }}>
                 {[
                   { label: 'Companies', key: null },
-                  { label: 'Date of Order', key: null },
-                  { label: 'Order Number', key: 'ref' },
+                  { label: 'Date of Order', key: 'date' },
+                  { label: 'Order Number', key: null },
                   { label: 'Report Title', key: null },
                   { label: 'Delivery time', key: null },
                   { label: 'Status', key: null },
@@ -168,7 +169,7 @@ export default function AccountOrdersPage() {
                     className="px-4 py-3 text-left font-semibold text-xs uppercase tracking-wide"
                     style={{ color: 'var(--text-muted)' }}
                   >
-                    {key === 'ref' ? (
+                    {key === 'date' ? (
                       <button
                         type="button"
                         className="flex items-center gap-1 uppercase tracking-wide"
