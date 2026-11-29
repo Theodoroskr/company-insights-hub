@@ -196,10 +196,28 @@ export default function CountryDashboardPage() {
               const z = getZoneTerms(country.iso2 ?? country.code);
               return [
                 ...(z.profileSrp !== null
-                  ? [{ icon: <FileText className="w-5 h-5" />, name: 'Company Profile Report', sla: formatDelivery(z.profileSlaHours), price: `€${z.profileSrp}` }]
+                  ? [{
+                      icon: <FileText className="w-5 h-5" />,
+                      name: 'Company Profile Report',
+                      desc: 'Registration number, status, legal form, incorporation date, registered address, business activities, directors and shareholders as filed with the national register.',
+                      sla: formatDelivery(z.profileSlaHours),
+                      price: `€${z.profileSrp}`,
+                    }]
                   : []),
-                { icon: <TrendingUp className="w-5 h-5" />, name: 'Global Credit Report', sla: formatDelivery(z.creditSlaHours), price: `€${z.creditSrp}` },
-                { icon: <ShieldCheck className="w-5 h-5" />, name: 'Enhanced Due Diligence', sla: formatDelivery(z.ddSlaHours), price: `€${z.ddSrp}` },
+                {
+                  icon: <TrendingUp className="w-5 h-5" />,
+                  name: 'Global Credit Report',
+                  desc: 'Everything in the profile plus ownership and ultimate beneficial owners, filed financial figures, industry classification and a risk score for credit decisions.',
+                  sla: formatDelivery(z.creditSlaHours),
+                  price: `€${z.creditSrp}`,
+                },
+                {
+                  icon: <ShieldCheck className="w-5 h-5" />,
+                  name: 'Enhanced Due Diligence',
+                  desc: 'Analyst-led investigation: full ownership chain to the ultimate beneficial owners, sanctions, PEP and enforcement screening, adverse media in local language and site verification.',
+                  sla: formatDelivery(z.ddSlaHours),
+                  price: `€${z.ddSrp}`,
+                },
               ];
             })().map((r) => (
               <button
@@ -217,11 +235,12 @@ export default function CountryDashboardPage() {
                   {r.icon}
                 </div>
                 <h3 className="font-bold mb-1" style={{ color: 'var(--text-heading)' }}>{r.name}</h3>
-                <div className="flex items-center justify-between mt-3">
+                <p className="text-[13px] leading-snug" style={{ color: 'var(--text-muted)' }}>{r.desc}</p>
+                <div className="flex items-center justify-between mt-3 pt-3 border-t" style={{ borderColor: 'var(--bg-border)', marginTop: 'auto' }}>
                   <span className="text-xs" style={{ color: 'var(--text-muted)' }}>{r.sla}</span>
                   <span className="text-lg font-extrabold" style={{ color: 'var(--flag-accent)' }}>{r.price}</span>
                 </div>
-                <span className="mt-4 pt-3 border-t text-sm font-semibold" style={{ borderColor: 'var(--bg-border)', color: 'var(--flag-accent)' }}>
+                <span className="mt-4 text-sm font-semibold" style={{ color: 'var(--flag-accent)' }}>
                   Find a company to order →
                 </span>
               </button>
