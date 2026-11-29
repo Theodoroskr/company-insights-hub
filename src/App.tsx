@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes, Navigate } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
@@ -14,58 +15,58 @@ import { ProtectedRoute, AdminRoute } from "./components/auth/RouteGuards";
 
 // Public pages
 import HomePage from "./pages/HomePage";
-import SearchResultsPage from "./pages/SearchResultsPage";
-import CompanyProfilePage from "./pages/CompanyProfilePage";
-import CompanyBrowseByLetterPage from "./pages/CompanyBrowseByLetterPage";
-import ProductLandingPage from "./pages/ProductLandingPage";
-import PricingPage from "./pages/PricingPage";
-import CertificatesPage from "./pages/CertificatesPage";
-import UkLandingPage from "./pages/UkLandingPage";
-import ReportAdvisorPage from "./pages/ReportAdvisorPage";
-import CartPage from "./pages/CartPage";
-import CheckoutDetailsPage from "./pages/CheckoutDetailsPage";
-import CheckoutPaymentPage from "./pages/CheckoutPaymentPage";
-import CheckoutSuccessPage from "./pages/CheckoutSuccessPage";
-import LoginPage from "./pages/auth/LoginPage";
-import RegisterPage from "./pages/auth/RegisterPage";
-import ForgotPasswordPage from "./pages/auth/ForgotPasswordPage";
-import AboutPage from "./pages/AboutPage";
-import ContactPage from "./pages/ContactPage";
-import TermsPage from "./pages/TermsPage";
-import PrivacyPage from "./pages/PrivacyPage";
-import NotFound from "./pages/NotFound";
-import CountryDashboardPage from "./pages/CountryDashboardPage";
+const SearchResultsPage = lazy(() => import("./pages/SearchResultsPage"));
+const CompanyProfilePage = lazy(() => import("./pages/CompanyProfilePage"));
+const CompanyBrowseByLetterPage = lazy(() => import("./pages/CompanyBrowseByLetterPage"));
+const ProductLandingPage = lazy(() => import("./pages/ProductLandingPage"));
+const PricingPage = lazy(() => import("./pages/PricingPage"));
+const CertificatesPage = lazy(() => import("./pages/CertificatesPage"));
+const UkLandingPage = lazy(() => import("./pages/UkLandingPage"));
+const ReportAdvisorPage = lazy(() => import("./pages/ReportAdvisorPage"));
+const CartPage = lazy(() => import("./pages/CartPage"));
+const CheckoutDetailsPage = lazy(() => import("./pages/CheckoutDetailsPage"));
+const CheckoutPaymentPage = lazy(() => import("./pages/CheckoutPaymentPage"));
+const CheckoutSuccessPage = lazy(() => import("./pages/CheckoutSuccessPage"));
+const LoginPage = lazy(() => import("./pages/auth/LoginPage"));
+const RegisterPage = lazy(() => import("./pages/auth/RegisterPage"));
+const ForgotPasswordPage = lazy(() => import("./pages/auth/ForgotPasswordPage"));
+const AboutPage = lazy(() => import("./pages/AboutPage"));
+const ContactPage = lazy(() => import("./pages/ContactPage"));
+const TermsPage = lazy(() => import("./pages/TermsPage"));
+const PrivacyPage = lazy(() => import("./pages/PrivacyPage"));
+const NotFound = lazy(() => import("./pages/NotFound"));
+const CountryDashboardPage = lazy(() => import("./pages/CountryDashboardPage"));
 
 // Account pages
-import AccountDashboard from "./pages/account/AccountDashboard";
-import AccountOrdersPage from "./pages/account/AccountOrdersPage";
-import AccountOrderDetailPage from "./pages/account/AccountOrderDetailPage";
-import AccountReportViewPage from "./pages/account/AccountReportViewPage";
-import AccountDownloadsPage from "./pages/account/AccountDownloadsPage";
-import AccountMonitoringPage from "./pages/account/AccountMonitoringPage";
-import AccountProfilePage from "./pages/account/AccountProfilePage";
-import AccountInvoicesPage from "./pages/account/AccountInvoicesPage";
-import AccountSavedPage from "./pages/account/AccountSavedPage";
-import AccountBillingPage from "./pages/account/AccountBillingPage";
-import AdminBillingPage from "./pages/admin/AdminBillingPage";
+const AccountDashboard = lazy(() => import("./pages/account/AccountDashboard"));
+const AccountOrdersPage = lazy(() => import("./pages/account/AccountOrdersPage"));
+const AccountOrderDetailPage = lazy(() => import("./pages/account/AccountOrderDetailPage"));
+const AccountReportViewPage = lazy(() => import("./pages/account/AccountReportViewPage"));
+const AccountDownloadsPage = lazy(() => import("./pages/account/AccountDownloadsPage"));
+const AccountMonitoringPage = lazy(() => import("./pages/account/AccountMonitoringPage"));
+const AccountProfilePage = lazy(() => import("./pages/account/AccountProfilePage"));
+const AccountInvoicesPage = lazy(() => import("./pages/account/AccountInvoicesPage"));
+const AccountSavedPage = lazy(() => import("./pages/account/AccountSavedPage"));
+const AccountBillingPage = lazy(() => import("./pages/account/AccountBillingPage"));
+const AdminBillingPage = lazy(() => import("./pages/admin/AdminBillingPage"));
 
 // Admin pages
-import AdminDashboard from "./pages/admin/AdminDashboard";
-import AdminOrdersPage from "./pages/admin/AdminOrdersPage";
-import AdminOrderStatusPage from "./pages/admin/AdminOrderStatusPage";
-import AdminOrderDetailPage from "./pages/admin/AdminOrderDetailPage";
-import AdminFulfillmentPage from "./pages/admin/AdminFulfillmentPage";
-import AdminProductsPage from "./pages/admin/AdminProductsPage";
-import AdminCustomersPage from "./pages/admin/AdminCustomersPage";
-import AdminPromoCodesPage from "./pages/admin/AdminPromoCodesPage";
-import AdminSourceHealthPage from "./pages/admin/AdminSourceHealthPage";
-import AdminPricingHealthPage from "./pages/admin/AdminPricingHealthPage";
-import AdminCertificatesPage from "./pages/admin/AdminCertificatesPage";
-import AdminAuditLogsPage from "./pages/admin/AdminAuditLogsPage";
-import AdminSettingsPage from "./pages/admin/AdminSettingsPage";
-import AdminTenantsPage from "./pages/admin/AdminTenantsPage";
-import AdminRolesPage from "./pages/admin/AdminRolesPage";
-import ResetPasswordPage from "./pages/auth/ResetPasswordPage";
+const AdminDashboard = lazy(() => import("./pages/admin/AdminDashboard"));
+const AdminOrdersPage = lazy(() => import("./pages/admin/AdminOrdersPage"));
+const AdminOrderStatusPage = lazy(() => import("./pages/admin/AdminOrderStatusPage"));
+const AdminOrderDetailPage = lazy(() => import("./pages/admin/AdminOrderDetailPage"));
+const AdminFulfillmentPage = lazy(() => import("./pages/admin/AdminFulfillmentPage"));
+const AdminProductsPage = lazy(() => import("./pages/admin/AdminProductsPage"));
+const AdminCustomersPage = lazy(() => import("./pages/admin/AdminCustomersPage"));
+const AdminPromoCodesPage = lazy(() => import("./pages/admin/AdminPromoCodesPage"));
+const AdminSourceHealthPage = lazy(() => import("./pages/admin/AdminSourceHealthPage"));
+const AdminPricingHealthPage = lazy(() => import("./pages/admin/AdminPricingHealthPage"));
+const AdminCertificatesPage = lazy(() => import("./pages/admin/AdminCertificatesPage"));
+const AdminAuditLogsPage = lazy(() => import("./pages/admin/AdminAuditLogsPage"));
+const AdminSettingsPage = lazy(() => import("./pages/admin/AdminSettingsPage"));
+const AdminTenantsPage = lazy(() => import("./pages/admin/AdminTenantsPage"));
+const AdminRolesPage = lazy(() => import("./pages/admin/AdminRolesPage"));
+const ResetPasswordPage = lazy(() => import("./pages/auth/ResetPasswordPage"));
 import RecoveryRedirect from "./components/auth/RecoveryRedirect";
 
 // Dev-only tenant switcher (visible on localhost / lovable.app preview)
@@ -84,7 +85,8 @@ const App = () => (
           <TenantSwitcher />
           <BrowserRouter>
             <RecoveryRedirect />
-            <Routes>
+            <Suspense fallback={<div className="min-h-screen" aria-busy="true" />}>
+<Routes>
               {/* ── Public ── */}
               <Route path="/" element={<HomePage />} />
               <Route path="/company/search" element={<SearchResultsPage />} />
@@ -157,6 +159,7 @@ const App = () => (
               {/* ── Catch-all ── */}
               <Route path="*" element={<NotFound />} />
             </Routes>
+</Suspense>
           </BrowserRouter>
         </TooltipProvider>
       </CartProvider>
