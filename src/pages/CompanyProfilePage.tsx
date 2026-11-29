@@ -1122,14 +1122,6 @@ export default function CompanyProfilePage() {
                 </div>
               </div>
 
-              {(kybProduct || kybModalProductOverride) && (
-                <OrderReportModal
-                  isOpen={kybModalOpen}
-                  onClose={() => { setKybModalOpen(false); setKybModalProductOverride(null); }}
-                  preselectedProduct={(kybModalProductOverride ?? kybProduct)!}
-                  preselectedCompany={company as unknown as import('../types/database').Company}
-                />
-              )}
             </SectionCard>
 
             {/* C — Registered Address */}
@@ -1555,8 +1547,9 @@ export default function CompanyProfilePage() {
                       className="btn-primary px-5 py-2.5 rounded-md text-sm font-semibold"
                       style={{ background: 'var(--brand-accent)', color: 'var(--text-on-accent, #fff)' }}
                       onClick={() => {
-                        if (company.country_code === 'GB' && enhancedKybProduct) {
-                          setKybModalProductOverride(enhancedKybProduct);
+                        const amlProduct = directorsAmlProduct ?? companyAmlProduct ?? (company.country_code === 'GB' ? enhancedKybProduct : undefined);
+                        if (amlProduct) {
+                          setKybModalProductOverride(amlProduct);
                           setKybModalOpen(true);
                         } else if (kybProduct) {
                           setKybModalOpen(true);
@@ -1572,6 +1565,14 @@ export default function CompanyProfilePage() {
               )
             )}
 
+              {(kybProduct || kybModalProductOverride) && (
+                <OrderReportModal
+                  isOpen={kybModalOpen}
+                  onClose={() => { setKybModalOpen(false); setKybModalProductOverride(null); }}
+                  preselectedProduct={(kybModalProductOverride ?? kybProduct)!}
+                  preselectedCompany={company as unknown as import('../types/database').Company}
+                />
+              )}
             {/* H — Disclaimer */}
             <div
               className="mt-8 pt-6 text-xs italic"
