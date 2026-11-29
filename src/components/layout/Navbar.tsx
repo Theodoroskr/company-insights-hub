@@ -107,11 +107,10 @@ function NavbarSearch({ tenantId }: { tenantId: string }) {
   return (
     <div ref={containerRef} className="relative">
       <div
-        className="flex items-center gap-1.5 rounded-full px-3 py-1.5 transition-all"
+        className="flex w-80 shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 transition-all"
         style={{
           backgroundColor: 'var(--bg-subtle)',
           border: '1px solid var(--bg-border)',
-          width: '220px',
         }}
       >
         {isGlobal && (
@@ -121,9 +120,9 @@ function NavbarSearch({ tenantId }: { tenantId: string }) {
           </select>
         )}
         {isSearching ? (
-          <Loader2 className="w-3.5 h-3.5 animate-spin" style={{ color: 'var(--text-muted)' }} />
+          <Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin" style={{ color: 'var(--text-muted)' }} />
         ) : (
-          <Search className="w-3.5 h-3.5" style={{ color: 'var(--text-muted)' }} />
+          <Search className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--text-muted)' }} />
         )}
         <input
           ref={inputRef}
