@@ -27,4 +27,4 @@ Technical rules for this project.
 - Country pages (/country/:code) take their hero and accent colours from the national flag via `src/lib/flagTheme.ts` (user-requested exception to navy hero).
 - Country risk on /country/:code comes only from `src/lib/countryRisk.ts` (FATF, EU high-risk list, EU/UN/OFAC programmes, Basel AML Index, CPI) with source + date per value; old `countries` risk columns unused.
 - Monthly `check-risk-sources` fingerprints risk source pages (`risk_source_snapshots`) and notifies super_admins on change; `countryRisk.ts` values stay manually reviewed — pages can't be parsed reliably.
-- App.tsx route pages use React.lazy + one Suspense (HomePage eager) — lighter loads.
+- App.tsx route pages use React.lazy + one Suspense (HomePage eager): lighter loads.
