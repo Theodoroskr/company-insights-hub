@@ -123,25 +123,25 @@ export default function CountryDashboardPage() {
       {stripeBar}
 
       {/* KEY FACTS */}
-      <section className="px-4 pt-8" style={{ backgroundColor: '#fff' }}>
-        <div className="max-w-6xl mx-auto grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <FactCard icon={<Globe className="w-4 h-4" />} label="Region" value={`${country.region}${country.subregion ? ' · ' + country.subregion : ''}`} />
-          <FactCard icon={<ShieldCheck className="w-4 h-4" />} label="Currency" value={country.currency_code ?? 'N/A'} />
-          <FactCard icon={<AlertTriangle className="w-4 h-4" />} label="ISO code" value={country.iso2 ?? country.code} />
+      <section className="px-4 pt-3" style={{ backgroundColor: '#fff' }}>
+        <div className="max-w-6xl mx-auto grid grid-cols-1 sm:grid-cols-3 rounded-lg divide-y sm:divide-y-0 sm:divide-x" style={{ border: '1px solid var(--bg-border)', backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--bg-border)' }}>
+          <FactCard icon={<Globe className="w-3.5 h-3.5" />} label="Region" value={`${country.region}${country.subregion ? ' · ' + country.subregion : ''}`} />
+          <FactCard icon={<ShieldCheck className="w-3.5 h-3.5" />} label="Currency" value={country.currency_code ?? 'N/A'} />
+          <FactCard icon={<AlertTriangle className="w-3.5 h-3.5" />} label="ISO code" value={country.iso2 ?? country.code} />
         </div>
       </section>
 
       {/* RISK BREAKDOWN */}
-      <section className="pt-12 pb-10 px-4" style={{ backgroundColor: '#fff' }}>
+      <section className="pt-8 pb-10 px-4" style={{ backgroundColor: '#fff' }}>
         <div className="max-w-6xl mx-auto">
           <div>
             <div>
               <h2 className="text-2xl font-bold mb-2" style={{ color: 'var(--text-heading)' }}>Risk profile</h2>
-              <p className="text-sm mb-6" style={{ color: 'var(--text-muted)' }}>
+              <p className="text-sm mb-4" style={{ color: 'var(--text-muted)' }}>
                 Taken from official lists and independent public indices. Each value shows its source and date.
               </p>
               {risk ? (
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                   <RiskRow
                     label="FATF status"
                     value={risk.fatf === 'black' ? 'High-risk — call for action ("black list")' : risk.fatf === 'grey' ? 'Under increased monitoring ("grey list")' : 'Not listed'}
@@ -280,14 +280,10 @@ export default function CountryDashboardPage() {
 
 function FactCard({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
   return (
-    <div className="rounded-xl p-4 flex items-start gap-3" style={{ backgroundColor: 'var(--bg-subtle)', border: '1px solid var(--bg-border)' }}>
-      <div className="inline-flex items-center justify-center w-9 h-9 rounded-lg flex-shrink-0" style={{ backgroundColor: '#fff', color: 'var(--flag-accent)', border: '1px solid var(--bg-border)' }}>
-        {icon}
-      </div>
-      <div className="min-w-0">
-        <div className="text-[10px] uppercase tracking-wider font-semibold" style={{ color: 'var(--text-muted)' }}>{label}</div>
-        <div className="text-sm font-semibold truncate" style={{ color: 'var(--text-heading)' }}>{value}</div>
-      </div>
+    <div className="px-3 py-2 flex items-center gap-2 min-w-0 text-sm" style={{ borderColor: 'var(--bg-border)' }}>
+      <span className="flex-shrink-0" style={{ color: 'var(--flag-accent)' }}>{icon}</span>
+      <span className="text-[10px] uppercase tracking-wider font-semibold flex-shrink-0" style={{ color: 'var(--text-muted)' }}>{label}</span>
+      <span className="font-semibold truncate" style={{ color: 'var(--text-heading)' }}>{value}</span>
     </div>
   );
 }
@@ -306,17 +302,17 @@ function RiskRow({ label, value, note, level, source }: {
 }) {
   const st = level ? LEVEL_STYLE[level] : null;
   return (
-    <div className="rounded-xl p-4 grid grid-cols-[1fr_auto] gap-3" style={{ border: '1px solid var(--bg-border)', backgroundColor: 'var(--bg-subtle)' }}>
+    <div className="rounded-lg p-3 grid grid-cols-[1fr_auto] gap-2" style={{ border: '1px solid var(--bg-border)', backgroundColor: 'var(--bg-subtle)' }}>
       <div className="min-w-0">
         <div className="text-[11px] uppercase tracking-wider font-semibold" style={{ color: 'var(--text-muted)' }}>{label}</div>
-        <div className="text-sm font-semibold mt-0.5 tabular-nums" style={{ color: 'var(--text-heading)' }}>{value}</div>
-        {note && <div className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>{note}</div>}
-        <a href={source.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs mt-1.5 hover:underline" style={{ color: 'var(--flag-accent)' }}>
+        <div className="text-[13px] font-semibold mt-0.5 leading-snug tabular-nums" style={{ color: 'var(--text-heading)' }}>{value}</div>
+        {note && <div className="text-[11px] leading-snug mt-0.5" style={{ color: 'var(--text-muted)' }}>{note}</div>}
+        <a href={source.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[11px] leading-snug mt-1 hover:underline" style={{ color: 'var(--flag-accent)' }}>
           Source: {source.name} · {source.date} <ExternalLink className="w-3 h-3" />
         </a>
       </div>
       {st && (
-        <span className="self-start text-xs font-semibold px-2.5 py-1 rounded-full" style={{ backgroundColor: st.bg, color: st.fg }}>{st.label}</span>
+        <span className="self-start text-[11px] font-semibold px-2 py-0.5 rounded-full" style={{ backgroundColor: st.bg, color: st.fg }}>{st.label}</span>
       )}
     </div>
   );
