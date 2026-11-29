@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ShieldCheck, FileText, Users } from 'lucide-react';
+import CountryFlag from '../ui/CountryFlag';
 
 type Sample = { cc: string; register: string; name: string; regNo: string; form: string; officers: string; screening: string };
 
@@ -38,14 +39,17 @@ export default function HeroSampleDossier({ preferCountry }: { preferCountry?: s
       <div className="rounded-lg overflow-hidden" style={{ background: '#fff', border: '1px solid rgba(255,255,255,0.14)', boxShadow: '0 24px 48px -24px rgba(0,0,0,0.6)' }}>
         <div className="flex items-center justify-between px-5 py-2.5 text-[11px] uppercase tracking-wider font-semibold" style={{ background: 'var(--bg-subtle)', borderBottom: '1px solid var(--bg-border)', color: 'var(--text-muted)' }}>
           <span className="inline-flex items-center gap-2" style={{ color: 'var(--text-heading)' }}>
-            <ShieldCheck className="w-3.5 h-3.5" style={{ color: 'var(--brand-accent)' }} aria-hidden />
+            <CountryFlag iso2={s.cc.toLowerCase()} size="sm" rounded title={s.register} />
             Official register · {s.cc}
           </span>
           <span className="px-2 py-0.5 rounded" style={{ border: '1px solid var(--bg-border)' }}>Sample</span>
         </div>
         <div className="px-5 pt-4 pb-5 transition-opacity duration-300" style={{ opacity: visible ? 1 : 0 }}>
           <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>Source: {s.register}</p>
-          <p className="mt-1 text-lg font-bold tracking-tight" style={{ color: 'var(--text-heading)' }}>{s.name}</p>
+          <p className="mt-1 flex items-center gap-2 text-lg font-bold tracking-tight" style={{ color: 'var(--text-heading)' }}>
+            <CountryFlag iso2={s.cc.toLowerCase()} size="md" rounded title={s.register} />
+            {s.name}
+          </p>
           <dl className="mt-4 divide-y" style={{ borderColor: 'var(--bg-border)' }}>
             {rows.map(([k, v]) => (
               <div key={k} className="flex justify-between gap-4 py-2 text-sm" style={{ borderColor: 'var(--bg-border)' }}>
@@ -60,9 +64,19 @@ export default function HeroSampleDossier({ preferCountry }: { preferCountry?: s
           </div>
         </div>
       </div>
-      <div className="mt-3 flex justify-center gap-1.5" aria-hidden>
+      <div className="mt-3 flex justify-center gap-2.5">
         {SAMPLES.map((x, n) => (
-          <span key={x.cc} className="h-1 rounded-full transition-all" style={{ width: n === i ? 18 : 6, background: n === i ? '#fff' : 'rgba(255,255,255,0.3)' }} />
+          <button
+            key={x.cc}
+            type="button"
+            onClick={() => { setVisible(false); setTimeout(() => { setI(n); setVisible(true); }, 300); }}
+            aria-label={`Show ${x.name} sample`}
+            aria-current={n === i}
+            className="transition-opacity rounded-sm"
+            style={{ opacity: n === i ? 1 : 0.4 }}
+          >
+            <CountryFlag iso2={x.cc.toLowerCase()} size="sm" rounded title={x.register} />
+          </button>
         ))}
       </div>
     </div>

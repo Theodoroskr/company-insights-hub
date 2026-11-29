@@ -250,7 +250,7 @@ export default function SearchWidget({
             disabled={!isGlobal}
             onClick={() => isGlobal && setShowAllCountries((v) => !v)}
             className={`flex items-center gap-2 px-4 border-r font-medium text-sm whitespace-nowrap select-none transition-colors ${
-              isHero ? 'h-14 w-[140px] sm:w-[180px]' : 'h-11 w-[130px] sm:w-[150px]'
+              isHero ? 'h-14 w-[150px] sm:w-[200px]' : 'h-11 w-[130px] sm:w-[150px]'
             } ${isGlobal ? 'cursor-pointer hover:bg-gray-50' : 'cursor-default'}`}
             style={{
               borderColor: 'var(--bg-border)',

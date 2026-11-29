@@ -120,7 +120,7 @@ export default function HomePage() {
           <div className="hero-mesh"><div className="hero-grid-overlay" /></div>
         </div>
 
-        <div className="relative z-10 max-w-6xl mx-auto grid lg:grid-cols-[1.2fr_1fr] gap-12 lg:gap-16 items-center">
+        <div className="relative z-10 max-w-6xl mx-auto grid lg:grid-cols-[1.6fr_1fr] gap-10 lg:gap-12 items-center">
           <div className="text-center lg:text-left">
             {tenantLoading ? (
               <div className="space-y-4 mb-10">
@@ -154,7 +154,7 @@ export default function HomePage() {
               </>
             )}
 
-            <div className="relative z-30 max-w-2xl mx-auto lg:mx-0 animate-fade-in-up" style={{ animationDelay: '240ms' }}>
+            <div className="relative z-30 max-w-3xl mx-auto lg:mx-0 lg:max-w-none lg:-mr-6 animate-fade-in-up" style={{ animationDelay: '240ms' }}>
               <div className="relative z-30 rounded-lg p-1.5" style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.14)' }}>
                 <SearchWidget key={heroCountry || 'none'} size="hero" isGlobal={isGlobal} defaultCountry={heroCountry} />
               </div>
@@ -192,7 +192,9 @@ export default function HomePage() {
             )}
           </div>
 
-          <HeroSampleDossier preferCountry={isGlobal ? heroCountry : tenant?.country_code} />
+          <div className="lg:-translate-y-10">
+            <HeroSampleDossier preferCountry={isGlobal ? heroCountry : tenant?.country_code} />
+          </div>
         </div>
       </section>
 
