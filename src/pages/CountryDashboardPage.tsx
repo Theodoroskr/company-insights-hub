@@ -12,6 +12,7 @@ import { supabase } from '../integrations/supabase/client';
 import type { Country } from '../types/database';
 import { getZoneTerms } from '../lib/regionalPricing';
 import { formatDelivery } from '../lib/delivery';
+import { getFlagTheme } from '../lib/flagTheme';
 
 export default function CountryDashboardPage() {
   const { code } = useParams<{ code: string }>();
@@ -46,12 +47,14 @@ export default function CountryDashboardPage() {
     );
   }
 
-  const heroBg =
-    country.risk_band === 'low' ? 'linear-gradient(135deg, #064e3b 0%, #0F2444 100%)' :
-    country.risk_band === 'medium' ? 'linear-gradient(135deg, #78350F 0%, #0F2444 100%)' :
-    country.risk_band === 'high' ? 'linear-gradient(135deg, #7F1D1D 0%, #0F2444 100%)' :
-    country.risk_band === 'very_high' || country.risk_band === 'critical' ? 'linear-gradient(135deg, #450A0A 0%, #0F2444 100%)' :
-    'linear-gradient(135deg, #1B3A6B 0%, #0F2444 100%)';
+  const flag = getFlagTheme(country.iso2 ?? country.code);
+  const heroBg = 'var(--flag-hero)';
+  const themeVars = { '--flag-hero': flag.hero, '--flag-accent': flag.accent } as React.CSSProperties;
+  const stripeBar = (
+    <div aria-hidden className="flex h-1.5 w-full">
+      {flag.stripes.map((c, i) => <div key={i} className="flex-1" style={{ backgroundColor: c }} />)}
+    </div>
+  );
 
   const title = `${country.name} — Company Reports & Risk Profile | Infocredit World`;
   const description = `Order instant KYB and company reports for ${country.name}. Risk profile, sanctions screening, registry data and country risk dashboard.`;
@@ -73,6 +76,8 @@ export default function CountryDashboardPage() {
         </script>
       </Helmet>
 
+      <div style={themeVars}>
+      {stripeBar}
       {/* HERO */}
       <section className="py-16 md:py-20 px-4" style={{ background: heroBg }}>
         <div className="max-w-6xl mx-auto">
@@ -113,6 +118,7 @@ export default function CountryDashboardPage() {
           </div>
         </div>
       </section>
+      {stripeBar}
 
       {/* RISK BREAKDOWN */}
       <section className="py-16 px-4" style={{ backgroundColor: '#fff' }}>
@@ -169,7 +175,7 @@ export default function CountryDashboardPage() {
                   <Briefcase className="w-3.5 h-3.5" />
                   Doing Business In Bundle
                 </div>
-                <h3 className="text-3xl font-extrabold mb-3 leading-tight">
+                <h3 className="text-3xl font-extrabold mb-3 leading-tight" style={{ color: '#fff' }}>
                   Everything you need for {country.name}, in one pack
                 </h3>
                 <p className="text-base mb-4" style={{ color: 'rgba(255,255,255,0.8)' }}>
@@ -188,7 +194,7 @@ export default function CountryDashboardPage() {
                 <Link
                   to="/contact"
                   className="inline-block px-6 py-3 rounded-lg font-semibold text-sm transition-all hover:scale-105"
-                  style={{ backgroundColor: '#fff', color: 'var(--brand-primary)' }}
+                  style={{ backgroundColor: '#fff', color: 'var(--flag-hero)' }}
                 >
                   Order bundle →
                 </Link>
@@ -217,19 +223,20 @@ export default function CountryDashboardPage() {
               ];
             })().map((r) => (
               <div key={r.name} className="rounded-xl p-6 transition-all hover:shadow-md" style={{ backgroundColor: 'var(--bg-subtle)', border: '1px solid var(--bg-border)' }}>
-                <div className="inline-flex items-center justify-center w-10 h-10 rounded-lg mb-3" style={{ backgroundColor: 'var(--brand-primary)', color: '#fff' }}>
+                <div className="inline-flex items-center justify-center w-10 h-10 rounded-lg mb-3" style={{ backgroundColor: 'var(--flag-accent)', color: '#fff' }}>
                   {r.icon}
                 </div>
                 <h3 className="font-bold mb-1" style={{ color: 'var(--text-heading)' }}>{r.name}</h3>
                 <div className="flex items-center justify-between mt-3">
                   <span className="text-xs" style={{ color: 'var(--text-muted)' }}>{r.sla}</span>
-                  <span className="text-lg font-extrabold" style={{ color: 'var(--brand-accent)' }}>{r.price}</span>
+                  <span className="text-lg font-extrabold" style={{ color: 'var(--flag-accent)' }}>{r.price}</span>
                 </div>
               </div>
             ))}
           </div>
         </div>
       </section>
+      </div>
     </PageLayout>
   );
 }
@@ -237,7 +244,7 @@ export default function CountryDashboardPage() {
 function FactCard({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
   return (
     <div className="rounded-xl p-4 flex items-start gap-3" style={{ backgroundColor: 'var(--bg-subtle)', border: '1px solid var(--bg-border)' }}>
-      <div className="inline-flex items-center justify-center w-9 h-9 rounded-lg flex-shrink-0" style={{ backgroundColor: '#fff', color: 'var(--brand-accent)', border: '1px solid var(--bg-border)' }}>
+      <div className="inline-flex items-center justify-center w-9 h-9 rounded-lg flex-shrink-0" style={{ backgroundColor: '#fff', color: 'var(--flag-accent)', border: '1px solid var(--bg-border)' }}>
         {icon}
       </div>
       <div className="min-w-0">
