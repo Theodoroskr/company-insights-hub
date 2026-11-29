@@ -1,7 +1,7 @@
 import { getTenantLocale } from '@/lib/tenantConfig';
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Menu, X, ChevronDown, User, LogOut, Settings, Package, Download, ShoppingCart, Search, Loader2, Building2, FileText } from 'lucide-react';
+import { Menu, X, ChevronDown, User, LogOut, Settings, Package, Download, ShoppingCart, Building2, FileText } from 'lucide-react';
 import { ProductIcon } from '../ui/ProductIcon';
 import { useTenant } from '../../lib/tenant';
 import { useCertificateCountries, certificatesAvailableFor } from '../../lib/certificateAvailability';
@@ -11,200 +11,7 @@ import CurrencySwitcher from './CurrencySwitcher';
 import CountrySwitcher, { CountrySwitcherList } from './CountrySwitcher';
 import BrandMark from './BrandMark';
 import NotificationBell from './NotificationBell';
-import { useCountries } from '@/lib/countries';
-import { Button } from '@/components/ui/button';
-import type { Product, Company } from '../../types/database';
-
-// ── Debounce hook ─────────────────────────────────────────────
-function useDebounce<T>(value: T, delay: number): T {
-  const [debounced, setDebounced] = useState<T>(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(value), delay);
-    return () => clearTimeout(timer);
-  }, [value, delay]);
-  return debounced;
-}
-
-// ── Navbar Search ─────────────────────────────────────────────
-function NavbarSearch({ tenantId }: { tenantId: string }) {
-  const navigate = useNavigate();
-  const { tenant } = useTenant();
-  const { countries } = useCountries();
-  const isGlobal = tenant?.slug === 'icw';
-  const [chosenCountry, setChosenCountry] = useState('');
-  const country = isGlobal ? chosenCountry : tenant?.country_code?.toLowerCase() ?? '';
-  const [query, setQuery] = useState('');
-  const [results, setResults] = useState<Company[]>([]);
-  const [isSearching, setIsSearching] = useState(false);
-  const [showResults, setShowResults] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const debouncedQuery = useDebounce(query, 300);
-
-  // Close on outside click
-  useEffect(() => {
-    function handler(e: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setShowResults(false);
-      }
-    }
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, []);
-
-  // Search on debounced query
-  useEffect(() => {
-    if (debouncedQuery.length < 2 || !country) {
-      setIsSearching(false);
-      setResults([]);
-      setShowResults(false);
-      return;
-    }
-
-    let cancelled = false;
-    setIsSearching(true);
-
-    supabase.functions
-      .invoke('search-companies', {
-        body: { q: debouncedQuery, country, tenant_id: tenantId },
-      })
-      .then(({ data }) => {
-        if (cancelled) return;
-        const res = ((data?.results ?? []) as Company[]).filter((company) => company.country_code?.toLowerCase() === country);
-        setResults(res.slice(0, 6));
-        setShowResults(true);
-        setIsSearching(false);
-      })
-      .catch(() => {
-        if (!cancelled) setIsSearching(false);
-      });
-
-    return () => { cancelled = true; };
-  }, [debouncedQuery, tenantId, country]);
-
-  const handleSelect = (company: Company) => {
-    setShowResults(false);
-    setQuery('');
-    navigate(`/company/${company.slug ?? company.id}`);
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && query.length >= 2) {
-      if (!country) {
-        containerRef.current?.querySelector('select')?.focus();
-        return;
-      }
-      setShowResults(false);
-      setQuery('');
-      navigate(`/company/search?q=${encodeURIComponent(query)}&country=${country}`);
-    }
-    if (e.key === 'Escape') {
-      setShowResults(false);
-      inputRef.current?.blur();
-    }
-  };
-
-  return (
-    <div ref={containerRef} className="relative">
-      <div
-        className="flex w-80 shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 transition-all"
-        style={{
-          backgroundColor: 'var(--bg-subtle)',
-          border: '1px solid var(--bg-border)',
-        }}
-      >
-        {isGlobal && (
-          <select aria-label="Header search country" value={chosenCountry} onChange={(event) => setChosenCountry(event.target.value)} className="w-24 shrink-0 bg-transparent text-xs text-foreground outline-none">
-            <option value="">Country</option>
-            {[...countries].filter((item) => /^[a-z]{2}$/i.test(item.code)).sort((a, b) => a.name.localeCompare(b.name)).map((item) => <option key={item.code} value={item.code.toLowerCase()}>{item.name}</option>)}
-          </select>
-        )}
-        {isSearching ? (
-          <Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin" style={{ color: 'var(--text-muted)' }} />
-        ) : (
-          <Search className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--text-muted)' }} />
-        )}
-        <input
-          ref={inputRef}
-          type="text"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onFocus={() => results.length > 0 && setShowResults(true)}
-          onKeyDown={handleKeyDown}
-          placeholder="Search companies..."
-          className="bg-transparent border-none outline-none text-sm flex-1 min-w-0"
-          style={{ color: 'var(--text-body)' }}
-        />
-        {query && (
-          <Button variant="ghost"
-            type="button"
-            onClick={() => { setQuery(''); setResults([]); setShowResults(false); }}
-            className="p-0.5"
-            style={{ color: 'var(--text-muted)' }}
-          >
-            <X className="w-3 h-3" />
-          </Button>
-        )}
-      </div>
-
-      {isGlobal && query.length >= 2 && !country && <p role="status" className="absolute top-full mt-1 rounded border border-input bg-background px-3 py-2 text-xs text-muted-foreground">Please select a country.</p>}
-      {/* Dropdown results */}
-      {showResults && results.length > 0 && (
-        <div
-          className="absolute top-full mt-1.5 left-0 right-0 bg-white rounded-lg shadow-xl border z-50 overflow-hidden"
-          style={{ borderColor: 'var(--bg-border)', minWidth: '280px' }}
-        >
-          {results.map((r) => (
-            <Button variant="ghost"
-              key={r.id}
-              type="button"
-              onClick={() => handleSelect(r)}
-              className="flex items-center gap-3 w-full px-3 py-2.5 text-left text-sm transition-colors"
-              style={{ color: 'var(--text-body)' }}
-              onMouseOver={(e) => (e.currentTarget.style.backgroundColor = 'var(--bg-surface)')}
-              onMouseOut={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
-            >
-              <Building2 className="w-4 h-4 shrink-0" style={{ color: 'var(--text-muted)' }} aria-hidden />
-              <div className="flex-1 min-w-0">
-                <p className="font-medium truncate" style={{ color: 'var(--text-heading)' }}>
-                  {r.name}
-                </p>
-                {r.reg_no && (
-                  <p className="text-xs truncate" style={{ color: 'var(--text-muted)' }}>
-                    {r.reg_no}
-                  </p>
-                )}
-              </div>
-              {r.status && (
-                <span
-                  className="text-xs px-1.5 py-0.5 rounded-full shrink-0"
-                  style={{
-                    backgroundColor: r.status.toLowerCase() === 'active' ? 'rgba(16,185,129,0.1)' : 'rgba(239,68,68,0.1)',
-                    color: r.status.toLowerCase() === 'active' ? 'var(--status-active)' : 'var(--status-dissolved)',
-                  }}
-                >
-                  {r.status}
-                </span>
-              )}
-            </Button>
-          ))}
-          <Button variant="ghost"
-            type="button"
-            onClick={() => {
-              setShowResults(false);
-              setQuery('');
-              navigate(`/company/search?q=${encodeURIComponent(query)}&country=${country}`);
-            }}
-            className="w-full px-3 py-2 text-xs font-medium text-center border-t"
-            style={{ color: 'var(--brand-accent)', borderColor: 'var(--bg-border)' }}
-          >
-            View all results →
-          </Button>
-        </div>
-      )}
-    </div>
-  );
-}
+import type { Product } from '../../types/database';
 
 type OpenMenu = 'reports' | 'certificates' | 'register' | null;
 
@@ -481,13 +288,6 @@ export default function Navbar() {
                 Contact
               </Link>
             </div>
-
-            {/* ── Navbar Search ── */}
-            {tenant?.id && (
-              <div className="hidden md:block">
-                <NavbarSearch tenantId={tenant.id} />
-              </div>
-            )}
 
             {/* ── Auth / User ── */}
             <div className="hidden md:flex items-center gap-2">
