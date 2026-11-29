@@ -19,6 +19,7 @@ export default function CountryDashboardPage() {
   const [country, setCountry] = useState<Country | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  const [picked, setPicked] = useState<string | null>(null);
 
   useEffect(() => {
     if (!code) return;
@@ -111,9 +112,9 @@ export default function CountryDashboardPage() {
           </div>
 
           {/* Search */}
-          <div className="bg-white/5 backdrop-blur rounded-xl p-4 border" style={{ borderColor: 'rgba(255,255,255,0.1)' }}>
+          <div id="country-search" className="scroll-mt-24 bg-white/5 backdrop-blur rounded-xl p-4 border" style={{ borderColor: 'rgba(255,255,255,0.1)' }}>
             <p className="text-xs uppercase tracking-wider mb-3" style={{ color: 'rgba(255,255,255,0.6)' }}>
-              Search any company in {country.name}
+              {picked ? `${picked} — search the company in ${country.name}` : `Search any company in ${country.name}`}
             </p>
             <SearchWidget size="hero" isGlobal={false} defaultCountry={country.code} />
           </div>
@@ -121,18 +122,26 @@ export default function CountryDashboardPage() {
       </section>
       {stripeBar}
 
+      {/* KEY FACTS */}
+      <section className="px-4 pt-8" style={{ backgroundColor: '#fff' }}>
+        <div className="max-w-6xl mx-auto grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <FactCard icon={<Globe className="w-4 h-4" />} label="Region" value={`${country.region}${country.subregion ? ' · ' + country.subregion : ''}`} />
+          <FactCard icon={<ShieldCheck className="w-4 h-4" />} label="Currency" value={country.currency_code ?? 'N/A'} />
+          <FactCard icon={<AlertTriangle className="w-4 h-4" />} label="ISO code" value={country.iso2 ?? country.code} />
+        </div>
+      </section>
+
       {/* RISK BREAKDOWN */}
-      <section className="py-16 px-4" style={{ backgroundColor: '#fff' }}>
+      <section className="pt-12 pb-10 px-4" style={{ backgroundColor: '#fff' }}>
         <div className="max-w-6xl mx-auto">
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-10">
-            {/* Risk meters */}
-            <div className="lg:col-span-2">
+          <div>
+            <div>
               <h2 className="text-2xl font-bold mb-2" style={{ color: 'var(--text-heading)' }}>Risk profile</h2>
               <p className="text-sm mb-6" style={{ color: 'var(--text-muted)' }}>
                 Taken from official lists and independent public indices. Each value shows its source and date.
               </p>
               {risk ? (
-                <div className="rounded-xl overflow-hidden" style={{ border: '1px solid var(--bg-border)' }}>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <RiskRow
                     label="FATF status"
                     value={risk.fatf === 'black' ? 'High-risk — call for action ("black list")' : risk.fatf === 'grey' ? 'Under increased monitoring ("grey list")' : 'Not listed'}
@@ -171,22 +180,15 @@ export default function CountryDashboardPage() {
                 <p className="text-sm" style={{ color: 'var(--text-muted)' }}>Public risk indicators are not yet available for {country.name}.</p>
               )}
             </div>
-
-            {/* Side facts */}
-            <aside className="space-y-4">
-              <FactCard icon={<Globe className="w-4 h-4" />} label="Region" value={`${country.region}${country.subregion ? ' · ' + country.subregion : ''}`} />
-              <FactCard icon={<ShieldCheck className="w-4 h-4" />} label="Currency" value={country.currency_code ?? 'N/A'} />
-              <FactCard icon={<AlertTriangle className="w-4 h-4" />} label="ISO code" value={country.iso2 ?? country.code} />
-            </aside>
           </div>
         </div>
       </section>
 
       {/* Available reports */}
-      <section className="py-16 px-4" style={{ backgroundColor: '#fff' }}>
+      <section className="pt-10 pb-16 px-4 border-t" style={{ backgroundColor: '#fff', borderColor: 'var(--bg-border)' }}>
         <div className="max-w-6xl mx-auto">
           <h2 className="text-2xl font-bold mb-2" style={{ color: 'var(--text-heading)' }}>Available reports for {country.name}</h2>
-          <p className="text-sm mb-8" style={{ color: 'var(--text-muted)' }}>
+          <p className="text-sm mb-6" style={{ color: 'var(--text-muted)' }}>
             All reports delivered as branded PDFs · Sourced from official registry data.
           </p>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
@@ -200,7 +202,17 @@ export default function CountryDashboardPage() {
                 { icon: <ShieldCheck className="w-5 h-5" />, name: 'Enhanced Due Diligence', sla: formatDelivery(z.ddSlaHours), price: `€${z.ddSrp}` },
               ];
             })().map((r) => (
-              <div key={r.name} className="rounded-xl p-6 transition-all hover:shadow-md" style={{ backgroundColor: 'var(--bg-subtle)', border: '1px solid var(--bg-border)' }}>
+              <button
+                type="button"
+                key={r.name}
+                onClick={() => {
+                  setPicked(r.name);
+                  document.getElementById('country-search')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  setTimeout(() => (document.querySelector('#country-search input') as HTMLInputElement | null)?.focus(), 400);
+                }}
+                className="text-left rounded-xl p-6 flex flex-col transition-all hover:shadow-md hover:-translate-y-0.5"
+                style={{ backgroundColor: 'var(--bg-subtle)', border: '1px solid var(--bg-border)' }}
+              >
                 <div className="inline-flex items-center justify-center w-10 h-10 rounded-lg mb-3" style={{ backgroundColor: 'var(--flag-accent)', color: '#fff' }}>
                   {r.icon}
                 </div>
@@ -209,9 +221,15 @@ export default function CountryDashboardPage() {
                   <span className="text-xs" style={{ color: 'var(--text-muted)' }}>{r.sla}</span>
                   <span className="text-lg font-extrabold" style={{ color: 'var(--flag-accent)' }}>{r.price}</span>
                 </div>
-              </div>
+                <span className="mt-4 pt-3 border-t text-sm font-semibold" style={{ borderColor: 'var(--bg-border)', color: 'var(--flag-accent)' }}>
+                  Find a company to order →
+                </span>
+              </button>
             ))}
           </div>
+          <p className="text-xs mt-4" style={{ color: 'var(--text-muted)' }}>
+            Choose a report, search the company, then pick the report on its page and add it to your basket.
+          </p>
         </div>
       </section>
       {/* CTA: Credit bundles */}
@@ -288,7 +306,7 @@ function RiskRow({ label, value, note, level, source }: {
 }) {
   const st = level ? LEVEL_STYLE[level] : null;
   return (
-    <div className="p-4 grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-2 sm:gap-4 border-b last:border-b-0" style={{ borderColor: 'var(--bg-border)' }}>
+    <div className="rounded-xl p-4 grid grid-cols-[1fr_auto] gap-3" style={{ border: '1px solid var(--bg-border)', backgroundColor: 'var(--bg-subtle)' }}>
       <div className="min-w-0">
         <div className="text-[11px] uppercase tracking-wider font-semibold" style={{ color: 'var(--text-muted)' }}>{label}</div>
         <div className="text-sm font-semibold mt-0.5 tabular-nums" style={{ color: 'var(--text-heading)' }}>{value}</div>
