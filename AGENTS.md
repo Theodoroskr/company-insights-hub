@@ -4,7 +4,7 @@ Technical rules for this project.
 
 - Internal SECURITY DEFINER functions (`admin_set_user_password`, `handle_new_user`) revoke EXECUTE from PUBLIC/anon/authenticated; only service_role/owner may call. Keep `get_my_role` callable by all roles for RLS evaluation.
 - pg_net is non-relocatable in `public`; ignore its linter warning.
-- All prices (listings, product pages, cart, checkout, confirmations) must be computed via `src/lib/pricing.ts` (`getCountryPricing`, `priceProduct`, `priceCertificateOrder`) — one source prevents fee/VAT drift between pages.
+- All prices (listings, product pages, cart, checkout, confirmations) must be computed via `src/lib/pricing.ts` (`getCountryPricing`, `priceProduct`, `priceCertificateOrder`) — prevents fee/VAT drift.
 - AI features call Lovable AI Gateway from Edge Functions via `supabase/functions/_shared/responses.ts` (streamed Responses API, model `openai/gpt-6-astra`, system prompt passed as `instructions`) — one helper keeps gateway headers/options consistent.
 - Staff access levels live in `public.user_roles` (enum `app_role`) with per-section rights in `public.role_permissions`, checked via `has_role`/`is_staff`/`has_permission` — never trust `profiles.role`, which is only a display mirror and is user-writable in principle.
 - Staff RLS policies use `has_permission(auth.uid(), '<section>', need_edit)` keyed to the admin section (orders, fulfillment, customers, audit_logs, products, promo_codes, certificates) — so the User Rights screen is the single source of who can view or edit each table.
@@ -27,4 +27,4 @@ Technical rules for this project.
 - Country pages (/country/:code) take their hero and accent colours from the national flag via `src/lib/flagTheme.ts` (user-requested exception to navy hero).
 - Country risk on /country/:code comes only from `src/lib/countryRisk.ts` (FATF, EU high-risk list, EU/UN/OFAC programmes, Basel AML Index, CPI) with source + date per value; old `countries` risk columns unused.
 - Monthly `check-risk-sources` fingerprints risk source pages (`risk_source_snapshots`) and notifies super_admins on change; `countryRisk.ts` values stay manually reviewed — pages can't be parsed reliably.
-- Route pages in `src/App.tsx` load via `React.lazy` inside one `<Suspense>` (HomePage stays eager) — keeps first load and preview rebuilds light.
+- App.tsx route pages use React.lazy + one Suspense (HomePage eager) — lighter loads.
