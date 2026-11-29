@@ -269,6 +269,7 @@ Deno.serve(async (req) => {
       const { data: stale } = await sb
         .from('companies')
         .select('id, icg_code, name, reg_no, vat_no, status, country_code, slug, cached_at, legal_form')
+        .eq('country_code', countryCode.toUpperCase())
         .or(`name.ilike.%${safeFilter(q)}%,reg_no.ilike.%${safeFilter(q)}%`)
         .limit(10);
 

@@ -125,7 +125,9 @@ export default function SearchWidget({
         const merged: Company[] = [];
         for (const r of responses) {
           if (!r.error && r.data?.results) {
-            merged.push(...(r.data.results as Company[]));
+            // Keep only companies from the countries the user chose.
+            const allowed = new Set(countriesToSearch.map((c) => c.toUpperCase()));
+            merged.push(...(r.data.results as Company[]).filter((c) => allowed.has((c.country_code ?? '').toUpperCase())));
           }
         }
 
@@ -411,7 +413,7 @@ export default function SearchWidget({
                       type="button"
                       onClick={() => handleResultClick(company)}
                       onMouseEnter={() => setHighlightIndex(idx)}
-                      className="w-full flex items-start gap-3 px-4 py-3 text-left border-b last:border-b-0 transition-colors"
+                      className="w-full h-auto justify-start whitespace-normal rounded-none flex items-start gap-3 px-4 py-3 text-left border-b last:border-b-0 transition-colors"
                       style={{
                         borderColor: 'var(--bg-border)',
                         background: isActive ? 'var(--bg-subtle)' : 'transparent',
