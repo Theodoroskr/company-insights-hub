@@ -880,7 +880,8 @@ export default function CompanyProfilePage() {
   const samplePdfUrl = products[0]?.sample_pdf_url ?? null;
 
   const openStructureModal = () => {
-    if (structureProduct) setStructureModalOpen(true);
+    if (structureProduct ?? reportProducts[0]) setStructureModalOpen(true);
+    else document.getElementById('sidebar-products')?.scrollIntoView({ behavior: 'smooth' });
   };
 
   const focusAffiliatesByPerson = (name: string) => {
