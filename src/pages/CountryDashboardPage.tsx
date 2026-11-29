@@ -12,6 +12,7 @@ import { getZoneTerms } from '../lib/regionalPricing';
 import { formatDelivery } from '../lib/delivery';
 import { getFlagTheme } from '../lib/flagTheme';
 import { getCountryRisk, SOURCES, baselLevel, cpiLevel, type Level } from '../lib/countryRisk';
+import RiskDataDisclaimer from '../components/global/RiskDataDisclaimer';
 import { CREDIT_BUNDLES, formatEur } from '../lib/pricing';
 
 export default function CountryDashboardPage() {
@@ -180,6 +181,7 @@ export default function CountryDashboardPage() {
               ) : (
                 <p className="text-sm" style={{ color: 'var(--text-muted)' }}>Public risk indicators are not yet available for {country.name}.</p>
               )}
+              <RiskDataDisclaimer className="mt-3" />
             </div>
           </div>
         </div>

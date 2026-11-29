@@ -5,6 +5,7 @@ import { Helmet } from 'react-helmet-async';
 import { Check, Clock, Zap, Star, ArrowRight, Award, Wallet, Building2 } from 'lucide-react';
 import { CREDIT_BUNDLES } from '../lib/billing';
 import PageLayout from '../components/layout/PageLayout';
+import RiskDataDisclaimer from '../components/global/RiskDataDisclaimer';
 import OrderReportModal from '../components/orders/OrderReportModal';
 import { supabase } from '@/integrations/supabase/client';
 import { useTenant } from '../lib/tenant';
@@ -362,6 +363,15 @@ export default function PricingPage() {
         </div>
       </section>
       )}
+
+      {/* Risk data disclaimer */}
+      <section className="px-4 pb-10">
+        <div className="max-w-4xl mx-auto">
+          <RiskDataDisclaimer
+            body="Prices for credit, due diligence and enhanced due diligence reports vary by the risk zone of the subject company's country. The risk indicators behind those zones are compiled from publicly available lists and independent public indices (FATF, the EU high-risk third-country list, EU / UN / OFAC sanctions programmes, the Basel AML Index and the Transparency International Corruption Perceptions Index). They are provided for general information only, may not reflect the latest position, and do not constitute legal, compliance, financial or investment advice. Screen every counterparty against the official lists and take qualified advice before acting."
+          />
+        </div>
+      </section>
 
       {/* Trust strip */}
       <section className="py-10 px-4" style={{ borderTop: '1px solid var(--bg-border)' }}>
