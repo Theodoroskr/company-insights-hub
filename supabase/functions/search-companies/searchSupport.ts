@@ -9,10 +9,29 @@ export async function searchWithTokenRetry(
   getToken: (refresh: boolean) => Promise<string>,
   search: (token: string) => Promise<Response>,
 ): Promise<Response> {
-  const response = await search(await getToken(false));
+  const token = await getToken(false);
+  let response: Response;
+  try {
+    response = await search(token);
+  } catch (error) {
+    // A slow country registry is not a rejected credential. Retry once with
+    // the same token instead of invalidating other parallel country lookups.
+    const name = typeof error === 'object' && error !== null && 'name' in error ? String(error.name) : '';
+    if (!['TimeoutError', 'AbortError'].includes(name)) throw error;
+    return search(token);
+  }
   if (response.status !== 401 && response.status !== 403) return response;
   await response.body?.cancel();
   return search(await getToken(true));
+}
+
+export function unavailableSearchResponse(saved: Array<Record<string, unknown>>, headers: HeadersInit): Response {
+  // Unavailability is a handled search outcome, not a function crash or zero
+  // matches. Keep the warning even when no saved companies exist.
+  return new Response(JSON.stringify({
+    results: saved, count: saved.length, source: 'cache',
+    warning: 'Live registry lookup unavailable',
+  }), { status: 200, headers });
 }
 
 export function parseSearchResults(text: string, country: string): Array<Record<string, any>> {

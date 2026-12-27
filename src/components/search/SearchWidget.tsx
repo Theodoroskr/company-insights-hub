@@ -83,6 +83,7 @@ export default function SearchWidget({
   const [selectedCountry, setSelectedCountry] = useState(defaultCountry);
   const [results, setResults] = useState<Company[]>([]);
   const [isSearching, setIsSearching] = useState(false);
+  const [searchUnavailable, setSearchUnavailable] = useState(false);
   const [showResults, setShowResults] = useState(false);
   const [showAllCountries, setShowAllCountries] = useState(false);
   const [countrySearch, setCountrySearch] = useState('');
@@ -103,6 +104,7 @@ export default function SearchWidget({
   useEffect(() => {
     let cancelled = false;
     if (debouncedQuery.length < 3 || (isGlobal && !selectedCountry)) {
+      setSearchUnavailable(false);
       setIsSearching(false);
       setResults([]);
       setShowResults(false);
@@ -112,6 +114,7 @@ export default function SearchWidget({
     async function runSearch() {
       if (!tenant) return;
       setIsSearching(true);
+      setSearchUnavailable(false);
       try {
         const countriesToSearch = resolveSearchCountries(selectedCountry, isGlobal ? null : (defaultCountry || tenant.country_code));
 
@@ -151,9 +154,16 @@ export default function SearchWidget({
         });
 
         if (cancelled) return;
+        setSearchUnavailable(responses.some(r => r.error || r.data?.error || r.data?.warning));
         setResults(unique.slice(0, 8));
         setShowResults(true);
         setHighlightIndex(-1);
+      } catch {
+        if (!cancelled) {
+          setSearchUnavailable(true);
+          setResults([]);
+          setShowResults(true);
+        }
       } finally {
         if (!cancelled) setIsSearching(false);
       }
@@ -514,10 +524,10 @@ export default function SearchWidget({
             >
               <Search className="w-6 h-6 mx-auto mb-2 opacity-40" style={{ color: 'var(--text-muted)' }} />
               <p className="text-sm font-medium" style={{ color: 'var(--text-heading)' }}>
-                No companies found for "{query}"
+                {searchUnavailable ? 'Search temporarily unavailable' : `No companies found for "${query}"`}
               </p>
               <p className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
-                Try a different spelling or registration number.
+                {searchUnavailable ? 'The registry could not be reached. Use Search to retry and view any saved results.' : 'Try a different spelling or registration number.'}
               </p>
             </div>
           )}

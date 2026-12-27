@@ -7,7 +7,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 
 import { corsHeaders as CORS } from 'npm:@supabase/supabase-js@2/cors';
 import { z } from 'npm:zod@3';
-import { normalizeTenantId, parseSearchResults, savedCompaniesQuery, searchWithTokenRetry } from './searchSupport.ts';
+import { normalizeTenantId, parseSearchResults, savedCompaniesQuery, searchWithTokenRetry, unavailableSearchResponse } from './searchSupport.ts';
 
 const API_BASE = 'https://v3.api4all.io/a4a/3.0/api';
 
@@ -230,11 +230,7 @@ Deno.serve(async (req) => {
     }
 
     const countryCode = country;
-    const unavailable = () => new Response(JSON.stringify({
-      results: saved ?? [], count: saved?.length ?? 0, source: 'cache',
-      warning: 'Live registry lookup unavailable',
-      ...(saved?.length ? {} : { error: 'Search temporarily unavailable' }),
-    }), { status: saved?.length ? 200 : 503, headers: { ...CORS, 'Content-Type': 'application/json' } });
+    const unavailable = () => unavailableSearchResponse(saved ?? [], { ...CORS, 'Content-Type': 'application/json' });
 
     let rawResults: Array<Record<string, any>>;
     try {

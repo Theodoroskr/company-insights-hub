@@ -36,6 +36,7 @@ import { useCertificateCountries, certificatesAvailableFor } from '@/lib/certifi
 import type { Company, Product, ProductSpeed, DirectorEntry } from '../types/database';
 import PurchaseStatusBanner, { type PurchaseInfo } from '@/components/company/PurchaseStatusBanner';
 import { reportAccessUntil } from '@/lib/delivery';
+import { toast } from 'sonner';
 
 import { formatDate, maskName, Breadcrumb, SectionCard, SectionTitle, RecordBadge, PersonRow, ProductOrderRow, ProductSection, CertificateMultiSelect, registryName, DossierSummary } from '../components/company/profileParts';
 // ── Main page ─────────────────────────────────────────────────
@@ -341,7 +342,7 @@ export default function CompanyProfilePage() {
     if (!company || !tenant || isRefreshing) return;
     setIsRefreshing(true);
     try {
-      await supabase.functions.invoke('search-companies', {
+      const { data, error } = await supabase.functions.invoke('search-companies', {
         body: {
           q: company.name,
           country: company.country_code.toLowerCase(),
@@ -349,8 +350,14 @@ export default function CompanyProfilePage() {
           fresh: true,
         },
       });
+      if (error || data?.error || data?.warning) {
+        toast.error('The registry is temporarily unavailable. Your saved company data is unchanged. Please try again.');
+        return;
+      }
       // Reload the page to show fresh data
       window.location.reload();
+    } catch {
+      toast.error('The registry is temporarily unavailable. Please try again.');
     } finally {
       setIsRefreshing(false);
     }

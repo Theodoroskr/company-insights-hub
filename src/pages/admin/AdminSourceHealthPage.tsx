@@ -39,8 +39,8 @@ export default function AdminSourceHealthPage() {
         body: { q: 'INFOCREDIT', country: 'cy', tenant_id: 'health-check' },
       });
       const ms = Date.now() - start;
-      if (error) {
-        setSearchHealth({ status: 'degraded', responseMs: ms, lastChecked: new Date(), details: error.message });
+      if (error || data?.error || data?.warning) {
+        setSearchHealth({ status: 'degraded', responseMs: ms, lastChecked: new Date(), details: error?.message ?? data.error ?? data.warning });
       } else if (data?.results !== undefined) {
         setSearchHealth({ status: 'healthy', responseMs: ms, lastChecked: new Date(), details: `${data.results?.length ?? 0} results returned` });
       } else {

@@ -104,11 +104,11 @@ export default function AdminDashboard() {
     setApiHealth(prev => ({ ...prev, status: 'checking' }));
     const start = Date.now();
     try {
-      const { error } = await supabase.functions.invoke('search-companies', {
+      const { data, error } = await supabase.functions.invoke('search-companies', {
         body: { q: 'test', country: 'cy', tenant_id: 'health-check' },
       });
       const ms = Date.now() - start;
-      setApiHealth({ status: error ? 'degraded' : 'healthy', lastChecked: new Date(), responseMs: ms });
+      setApiHealth({ status: error || data?.error || data?.warning ? 'degraded' : 'healthy', lastChecked: new Date(), responseMs: ms });
     } catch {
       setApiHealth({ status: 'down', lastChecked: new Date(), responseMs: null });
     }

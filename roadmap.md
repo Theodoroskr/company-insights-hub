@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Handle registry timeouts with one retry and a non-crashing unavailable outcome; verified live four-country ICAP search, partial-results retry and homepage outage message; 20 tests passed. Profile refresh and both staff health screens checked in code.
+
 - [x] Fix cross-site saved search and rejected-token recovery; verified live Cyprus/Greece/Romania lookup, saved Cyprus match and simulated outage retry; 15 focused tests passed
 
 - [x] Fix guest order-item RLS failure with atomic checkout creation; verify guest and signed-in ownership
