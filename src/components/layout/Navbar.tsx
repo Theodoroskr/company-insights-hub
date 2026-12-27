@@ -276,6 +276,15 @@ export default function Navbar() {
               >
                 About us
               </Link>
+              <Link
+                to="/api4all"
+                className="px-3 py-2 text-sm font-medium rounded transition-colors"
+                style={{ color: 'var(--text-body)' }}
+                onMouseOver={(e) => (e.currentTarget.style.color = 'var(--brand-accent)')}
+                onMouseOut={(e) => (e.currentTarget.style.color = 'var(--text-body)')}
+              >
+                API4ALL
+              </Link>
             </div>
 
             {/* ── Auth / User ── */}
@@ -599,6 +608,7 @@ function MobileMenu({
           {/* Bottom links */}
           {[
             { to: '/about', label: 'About us' },
+            { to: '/api4all', label: 'API4ALL' },
             { to: '/contact', label: 'Contact' },
           ].map(({ to, label }) => (
             <Link
