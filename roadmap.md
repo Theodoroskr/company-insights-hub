@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Fix cross-site saved search and rejected-token recovery; verified live Cyprus/Greece/Romania lookup, saved Cyprus match and simulated outage retry; 15 focused tests passed
+
 - [x] Fix guest order-item RLS failure with atomic checkout creation; verify guest and signed-in ownership
 
 - [x] Require country selection on Global; alphabetical picker; results search across up to five chosen countries; verify country-site locks

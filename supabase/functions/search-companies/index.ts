@@ -5,11 +5,9 @@
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
-const CORS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers':
-    'authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version',
-};
+import { corsHeaders as CORS } from 'npm:@supabase/supabase-js@2/cors';
+import { z } from 'npm:zod@3';
+import { normalizeTenantId, parseSearchResults, savedCompaniesQuery, searchWithTokenRetry } from './searchSupport.ts';
 
 const API_BASE = 'https://v3.api4all.io/a4a/3.0/api';
 
@@ -23,12 +21,10 @@ function getSupabase() {
 }
 
 // ── Token management ─────────────────────────────────────────
-async function getApiToken(sb: ReturnType<typeof getSupabase>): Promise<string> {
-  const projectCode = Deno.env.get('API4ALL_PROJECT_CODE') ?? '';
-  const username = Deno.env.get('API4ALL_USERNAME') ?? '';
-  const password = Deno.env.get('API4ALL_PASSWORD') ?? '';
-
-  // Check cached token
+let tokenRefresh: Promise<string> | null = null;
+async function getApiToken(sb: ReturnType<typeof getSupabase>, refresh = false): Promise<string> {
+  // Reuse the shared token first; only mint a new one after rejection.
+  if (!refresh) {
   const { data: tokenRow } = await sb
     .from('api4all_tokens')
     .select('access_token')
@@ -38,21 +34,33 @@ async function getApiToken(sb: ReturnType<typeof getSupabase>): Promise<string> 
     .maybeSingle();
 
   if (tokenRow?.access_token) return tokenRow.access_token;
+  }
+  if (tokenRefresh) return tokenRefresh;
+  tokenRefresh = mintApiToken(sb);
+  try { return await tokenRefresh; } finally { tokenRefresh = null; }
+}
+
+async function mintApiToken(sb: ReturnType<typeof getSupabase>): Promise<string> {
+  const projectCode = Deno.env.get('API4ALL_CLIENT_ID') || Deno.env.get('API4ALL_PROJECT_CODE') || '';
+  const username = Deno.env.get('API4ALL_USERNAME') ?? '';
+  const password = Deno.env.get('API4ALL_PASSWORD') ?? '';
+  if (!projectCode || !username || !password) throw new Error('Supplier authentication is not configured');
 
   // GET /token/{project_code} with Basic Auth (username:password)
   const credentials = btoa(`${username}:${password}`);
   const res = await fetch(`${API_BASE}/token/${encodeURIComponent(projectCode)}`, {
     method: 'GET',
     headers: { Authorization: `Basic ${credentials}`, Accept: 'application/json' },
+    signal: AbortSignal.timeout(10_000),
   });
 
   if (!res.ok) {
-    const txt = await res.text();
-    throw new Error(`API4All auth failed (${res.status}): ${txt}`);
+    throw new Error(`Supplier authentication HTTP ${res.status}`);
   }
 
   const json = await res.json();
   const token: string = json.access_token;
+  if (typeof token !== 'string' || !token) throw new Error('Supplier returned no access token');
   const expiresIn: number = json.expires_in ?? 3600;
 
   await sb.from('api4all_tokens').insert({
@@ -97,11 +105,10 @@ async function searchCompaniesHouseUK(
 ): Promise<Array<Record<string, unknown>>> {
   const res = await fetch(
     `${CH_BASE}/search/companies?q=${encodeURIComponent(q)}&items_per_page=20`,
-    { headers: { Authorization: chAuthHeader(), Accept: 'application/json' } },
+    { headers: { Authorization: chAuthHeader(), Accept: 'application/json' }, signal: AbortSignal.timeout(15_000) },
   );
   if (!res.ok) {
-    console.error('[search-companies] CH UK error', res.status, await res.text().catch(() => ''));
-    return [];
+    throw new Error(`UK registry HTTP ${res.status}`);
   }
   const json = await res.json();
   const items: Array<{
@@ -177,24 +184,19 @@ Deno.serve(async (req) => {
 
   try {
     const url = new URL(req.url);
-    // Support both GET query params and POST body
-    let q: string, country: string, tenantId: string, force = false;
-
-    if (req.method === 'POST') {
-      const body = await req.json();
-      q = body.q ?? '';
-      country = (body.country ?? '').toLowerCase();
-      tenantId = body.tenant_id ?? '';
-      force = body.fresh === true;
-    } else {
-      q = url.searchParams.get('q') ?? '';
-      country = (url.searchParams.get('country') ?? '').toLowerCase();
-      tenantId = url.searchParams.get('tenant_id') ?? '';
-      force = url.searchParams.get('fresh') === 'true';
-    }
-
-    if (!/^[0-9a-f-]{36}$/i.test(tenantId)) tenantId = '';
-    q = String(q).slice(0, 200);
+    const input = req.method === 'POST' ? await req.json() : Object.fromEntries(url.searchParams);
+    const parsed = z.object({
+      q: z.string().trim().max(200).default(''),
+      country: z.string().regex(/^[A-Za-z]{2}$/),
+      tenant_id: z.string().max(100).optional().transform(normalizeTenantId),
+      fresh: z.union([z.boolean(), z.enum(['true', 'false'])]).optional(),
+    }).safeParse(input);
+    if (!parsed.success) return new Response(JSON.stringify({ error: 'Invalid search parameters', results: [], count: 0 }), {
+      status: 400, headers: { ...CORS, 'Content-Type': 'application/json' },
+    });
+    const { q, tenant_id: tenantId = '' } = parsed.data;
+    const country = parsed.data.country.toLowerCase();
+    const force = parsed.data.fresh === true || parsed.data.fresh === 'true';
 
     if (!q || q.length < 2) {
       return new Response(JSON.stringify({ results: [], count: 0, source: 'cache' }), {
@@ -204,21 +206,13 @@ Deno.serve(async (req) => {
 
     const sb = getSupabase();
 
-    // ── 1. Cache check ──────────────────────────────────────
+    // Read public company metadata through public RLS, regardless of which site saved it.
+    const publicClient = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_ANON_KEY') ?? '', { auth: { persistSession: false } });
+    const { data: saved, error: cacheError } = await savedCompaniesQuery(publicClient, country, safeFilter(q));
+    if (cacheError) console.error('[search-companies] public cache read failed', { country, code: cacheError.code });
+    const cached = (saved ?? []).filter((row: { cached_at: string | null }) => row.cached_at && Date.parse(row.cached_at) > Date.now() - 24 * 60 * 60 * 1000);
     if (!force) {
-      let cacheQuery = sb
-        .from('companies')
-        .select('id, icg_code, name, reg_no, vat_no, status, country_code, slug, cached_at, legal_form')
-        .gt('cached_at', new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString())
-        .or(`name.ilike.%${safeFilter(q)}%,reg_no.ilike.%${safeFilter(q)}%`)
-        .limit(10);
-
-      if (tenantId) cacheQuery = cacheQuery.eq('tenant_id', tenantId);
-      if (country) cacheQuery = cacheQuery.eq('country_code', country.toUpperCase());
-
-      const { data: cached } = await cacheQuery;
-
-      if (cached && cached.length > 0) {
+      if (cached.length > 0) {
         const sorted = [...cached].sort((a, b) => {
           const aU = a.name.toUpperCase();
           const bU = b.name.toUpperCase();
@@ -235,73 +229,40 @@ Deno.serve(async (req) => {
       }
     }
 
-    // ── 2. UK branch: route to Companies House ──────────────
-    const countryCode = country || 'cy';
-    if (countryCode === 'gb') {
-      const ukResults = await searchCompaniesHouseUK(sb, q, tenantId);
-      return new Response(
-        JSON.stringify({ results: ukResults, count: ukResults.length, source: 'api4all' }),
-        { headers: { ...CORS, 'Content-Type': 'application/json' } },
-      );
-    }
+    const countryCode = country;
+    const unavailable = () => new Response(JSON.stringify({
+      results: saved ?? [], count: saved?.length ?? 0, source: 'cache',
+      warning: 'Live registry lookup unavailable',
+      ...(saved?.length ? {} : { error: 'Search temporarily unavailable' }),
+    }), { status: saved?.length ? 200 : 503, headers: { ...CORS, 'Content-Type': 'application/json' } });
 
-    // ── 3. Get API4ALL token (non-UK countries) ─────────────
-    let token: string;
+    let rawResults: Array<Record<string, any>>;
     try {
-      token = await getApiToken(sb);
+      if (countryCode === 'gb') {
+        const ukResults = await searchCompaniesHouseUK(sb, q, tenantId);
+        return new Response(JSON.stringify({ results: ukResults, count: ukResults.length, source: 'api4all' }), {
+          headers: { ...CORS, 'Content-Type': 'application/json' },
+        });
+      }
+      const searchType = isRegNoSearch(q) ? 'reg_no' : 'name';
+      const apiUrl = `${API_BASE}/search/${encodeURIComponent(countryCode)}/${searchType}/${encodeURIComponent(q)}`;
+      const apiRes = await searchWithTokenRetry(
+        refresh => getApiToken(sb, refresh),
+        token => fetch(apiUrl, {
+          headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+          signal: AbortSignal.timeout(15_000),
+        }),
+      );
+      if (!apiRes.ok) {
+        console.error('[search-companies] supplier HTTP failure', { country, status: apiRes.status });
+        return unavailable();
+      }
+      rawResults = parseSearchResults(await apiRes.text(), country);
     } catch (err) {
-      return new Response(
-        JSON.stringify({ error: 'Search temporarily unavailable', results: [], count: 0 }),
-        { status: 503, headers: { ...CORS, 'Content-Type': 'application/json' } }
-      );
+      // Never log token values, credentials or upstream response bodies.
+      console.error('[search-companies] registry lookup failed', { country, failure: err instanceof SyntaxError ? 'invalid JSON' : err instanceof Error ? err.message : 'unknown' });
+      return unavailable();
     }
-
-    // ── 4. Call API4All ─────────────────────────────────────
-    const searchType = isRegNoSearch(q) ? 'reg_no' : 'name';
-    const apiUrl = `${API_BASE}/search/${encodeURIComponent(countryCode)}/${searchType}/${encodeURIComponent(q)}`;
-
-    const apiRes = await fetch(apiUrl, {
-      headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
-    });
-
-    if (!apiRes.ok) {
-      // Return stale cache if available on API failure
-      const { data: stale } = await sb
-        .from('companies')
-        .select('id, icg_code, name, reg_no, vat_no, status, country_code, slug, cached_at, legal_form')
-        .eq('country_code', countryCode.toUpperCase())
-        .or(`name.ilike.%${safeFilter(q)}%,reg_no.ilike.%${safeFilter(q)}%`)
-        .limit(10);
-
-      return new Response(
-        JSON.stringify({ results: stale ?? [], count: stale?.length ?? 0, source: 'cache', warning: 'Stale data' }),
-        { headers: { ...CORS, 'Content-Type': 'application/json' } }
-      );
-    }
-
-    // API4ALL sometimes returns PHP print_r ("Array(...)") instead of JSON.
-    // Read as text first, then parse defensively to avoid crashing.
-    const rawText = await apiRes.text();
-    let apiJson: { results?: unknown[] } = {};
-    try {
-      apiJson = JSON.parse(rawText);
-    } catch {
-      console.error('[search-companies] Non-JSON response from API4ALL:', rawText.slice(0, 200));
-      return new Response(
-        JSON.stringify({ results: [], count: 0, source: 'api4all', warning: 'Upstream returned non-JSON' }),
-        { headers: { ...CORS, 'Content-Type': 'application/json' } }
-      );
-    }
-    const rawResults: Array<{
-      id?: string;
-      code: string;
-      country: string;
-      name: string;
-      reg_no?: string;
-      vat_no?: string;
-      status?: string;
-      legal_form?: string;
-    }> = apiJson.results ?? [];
 
     if (rawResults.length === 0) {
       return new Response(
@@ -359,9 +320,9 @@ Deno.serve(async (req) => {
       { headers: { ...CORS, 'Content-Type': 'application/json' } }
     );
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : String(err);
+    console.error('[search-companies] request failed', { type: err instanceof Error ? err.name : 'unknown' });
     return new Response(
-      JSON.stringify({ error: message, results: [], count: 0 }),
+      JSON.stringify({ error: 'Search temporarily unavailable', results: [], count: 0 }),
       { status: 500, headers: { ...CORS, 'Content-Type': 'application/json' } }
     );
   }
