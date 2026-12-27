@@ -1,6 +1,7 @@
 import React from 'react';
 import { Helmet } from 'react-helmet-async';
 import PageLayout from '../components/layout/PageLayout';
+import infocreditGroupLogo from '../assets/infocredit-group-logo.png.asset.json';
 import { useTenant } from '../lib/tenant';
 import iso18295Badge from '../assets/about-iso-18295.png.asset.json';
 import iso9001Badge from '../assets/about-iso-9001.png.asset.json';
@@ -113,6 +114,11 @@ export default function AboutPage() {
       <section className="py-16 md:py-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid gap-10 lg:grid-cols-12">
           <div className="lg:col-span-4">
+            <img
+              src={infocreditGroupLogo.url}
+              alt="Infocredit Group"
+              className="mb-10 h-auto w-[280px] max-w-full sm:w-[320px]"
+            />
             <p
               className="text-xs font-semibold uppercase tracking-[0.2em]"
               style={{ color: 'var(--brand-accent)' }}

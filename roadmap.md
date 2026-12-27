@@ -23,3 +23,5 @@
 - [x] Polish mobile search, navigation and footer; align directory counts and remove unverified trust claims; verified at 320, 390, 1183 and 1280px
 
 - [x] Adapt storefront reference: compact navigation, globe and shortcuts, clearer search states, wider report list and mobile ordering; verified desktop/mobile, live company ordering, saved suggestions and partial-error retries
+
+- [x] Add the uploaded Infocredit Group logo to the About page only; keep Infocredit World as the site header logo; desktop/mobile image and overflow checks passed
