@@ -242,11 +242,11 @@ export default function SearchWidget({
   return (
     <div ref={containerRef} className={`w-full ${isHero ? 'max-w-3xl mx-auto' : 'max-w-2xl'}`}>
       <div
-        className={`grid grid-cols-[minmax(0,1fr)_auto] sm:flex rounded-lg overflow-visible shadow-lg ${isHero ? 'shadow-xl' : 'shadow-md'}`}
+        className={`grid grid-cols-1 sm:flex rounded-lg overflow-visible shadow-lg ${isHero ? 'shadow-xl' : 'shadow-md'}`}
         style={{ background: '#fff', border: '1px solid var(--bg-border)' }}
       >
         {/* ── Country selector panel ── */}
-        <div className="relative col-span-2 sm:col-span-1 flex-shrink-0 border-b sm:border-b-0" style={{ borderColor: 'var(--bg-border)' }}>
+        <div className="relative flex-shrink-0 border-b sm:border-b-0" style={{ borderColor: 'var(--bg-border)' }}>
           <Button variant="ghost"
             type="button"
             disabled={!isGlobal}
@@ -527,10 +527,10 @@ export default function SearchWidget({
         <Button variant="ghost"
           type="button"
           onClick={handleSearch}
-          className={`flex items-center justify-center flex-shrink-0 font-semibold transition-all active:scale-95 ${isHero ? 'h-14 w-14' : 'h-11 w-11'}`}
+          className={`flex items-center justify-center flex-shrink-0 font-semibold transition-all active:scale-95 ${isHero ? 'h-12 w-full sm:h-14 sm:w-24' : 'h-11 w-full sm:w-20'}`}
           style={{
             backgroundColor: 'var(--brand-accent)',
-            borderRadius: '0 6px 6px 0',
+            borderRadius: '6px',
           }}
           onMouseOver={(e) =>
             (e.currentTarget.style.backgroundColor = 'var(--brand-accent-hover)')
@@ -540,7 +540,7 @@ export default function SearchWidget({
           }
           aria-label="Search"
         >
-          <Search className="w-5 h-5 text-white" />
+          <Search className="w-4 h-4 text-primary-foreground" aria-hidden /><span className="ml-2 text-primary-foreground">Search</span>
         </Button>
       </div>
 

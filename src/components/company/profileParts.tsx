@@ -179,78 +179,20 @@ export function ProductOrderRow({
   };
 
   return (
-    <div className="py-3 border-b last:border-0" style={{ borderColor: 'var(--bg-border)' }}>
-      {/* Name + delivery */}
-      <div className="flex items-start justify-between gap-2">
-        <span className="text-sm font-medium inline-flex items-center gap-2" style={{ color: 'var(--text-heading)' }}>
-          <ProductIcon type={product.type} size={15} />
-          <span>{product.name}</span>
-        </span>
-        <span
-          className="text-xs shrink-0"
-          style={{ color: product.is_instant ? 'var(--status-active)' : 'var(--text-muted)' }}
-        >
-          {product.is_instant ? 'Instant' : formatDelivery(product.delivery_sla_hours)}
-        </span>
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] xl:grid-cols-[minmax(0,1fr)_auto_110px] gap-x-4 gap-y-2 py-4 border-b border-border last:border-0 items-center">
+      <div className="min-w-0">
+        <h4 className="text-sm font-semibold text-foreground">{product.name}</h4>
+        {product.description && <p className="mt-1 text-xs leading-relaxed text-muted-foreground line-clamp-3">{product.description}</p>}
+        <p className="mt-1.5 text-xs text-muted-foreground">
+          {availability && availability.kind !== 'instant'
+            ? availability.kind === 'archive' ? `Instant copy · investigated ${formatArchiveDate(availability.date)}` : `Fresh investigation · ${URGENT_LABEL}`
+            : product.is_instant ? 'Instant delivery' : formatDelivery(product.delivery_sla_hours)}
+        </p>
+        {product.sample_pdf_url && <button onClick={handleSample} className="mt-1 text-xs text-primary hover:underline">View sample</button>}
       </div>
-      {availability && availability.kind !== 'instant' && (
-        <div className="mt-1 text-xs" style={{ color: availability.kind === 'archive' ? 'var(--status-active)' : 'var(--text-muted)' }}>
-          {availability.kind === 'archive'
-            ? `Instant copy available · last investigated ${formatArchiveDate(availability.date)}`
-            : `On update · ${URGENT_LABEL}`}
-        </div>
-      )}
-
-      {/* Price pill + buttons */}
-      <div className="mt-2.5 flex items-center gap-2">
-        {/* Price pill */}
-        <span
-          className="text-sm font-semibold text-center"
-          style={{
-            border: '1px solid var(--bg-border)',
-            borderRadius: '999px',
-            padding: '2px 10px',
-            minWidth: '60px',
-            color: 'var(--text-heading)',
-            display: 'inline-block',
-          }}
-        >
-          €{price.toFixed(0)}
-        </span>
-
-        {/* Sample button (outlined) */}
-        {product.sample_pdf_url && (
-          <button
-            onClick={handleSample}
-            className="px-3 py-1.5 rounded text-xs font-medium border transition-all active:scale-95 hover:bg-opacity-5"
-            style={{
-              borderColor: 'var(--brand-accent)',
-              color: 'var(--brand-accent)',
-              borderRadius: '6px',
-            }}
-          >
-            Sample
-          </button>
-        )}
-
-        {/* Order Now button */}
-        <button
-          className="ml-auto px-3 py-1.5 rounded text-xs font-semibold text-white transition-all active:scale-95"
-          style={{ backgroundColor: 'var(--brand-accent)', borderRadius: '6px' }}
-          onMouseOver={(e) => (e.currentTarget.style.backgroundColor = 'var(--brand-accent-hover)')}
-          onMouseOut={(e) => (e.currentTarget.style.backgroundColor = 'var(--brand-accent)')}
-          onClick={() => setModalOpen(true)}
-        >
-          Order Now
-        </button>
-      </div>
-
-      <OrderReportModal
-        isOpen={modalOpen}
-        onClose={() => setModalOpen(false)}
-        preselectedProduct={product}
-        preselectedCompany={companyForModal}
-      />
+      <span className="text-sm font-semibold tabular-nums text-foreground">€{price.toFixed(0)}</span>
+      <button className="col-span-2 xl:col-span-1 rounded-md bg-primary text-primary-foreground px-3 py-2 text-xs font-semibold hover:opacity-90" onClick={() => setModalOpen(true)}>Order report</button>
+      <OrderReportModal isOpen={modalOpen} onClose={() => setModalOpen(false)} preselectedProduct={product} preselectedCompany={companyForModal} />
     </div>
   );
 }
@@ -280,8 +222,7 @@ export function ProductSection({
         {title}
       </h3>
       <div
-        className="overflow-hidden transition-all duration-300"
-        style={{ maxHeight: expanded ? `${products.length * 104}px` : `${defaultVisible * 104}px` }}
+        className="divide-y divide-border"
       >
         {visible.map((product) => (
           <ProductOrderRow key={product.id} product={product} company={company} />

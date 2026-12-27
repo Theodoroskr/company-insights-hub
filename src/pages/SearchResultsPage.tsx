@@ -1,3 +1,5 @@
+import { useQuery } from '@tanstack/react-query';
+import { mergeSearchResults, isRegistrationQuery } from '@/lib/searchResults';
 import React, { useState, useEffect, useRef } from 'react';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
@@ -97,23 +99,13 @@ export default function SearchResultsPage() {
           body: { q, country: cc, tenant_id: tenant.id },
         });
         if (generation !== searchGeneration.current) return;
-        if (error || data?.error || data?.warning) throw new Error(data?.error || data?.warning || error?.message);
-        // Never display an upstream/cache fallback from a different country.
         const companies: Company[] = (data?.results ?? []).filter((company: Company) => company.country_code?.toLowerCase() === cc);
         if (data?.source === 'api4all') anyLive = true;
-        setResults((previous) => {
-          const merged = [...previous, ...companies];
-          const seen = new Set<string>();
-          return merged.filter((company) => {
-            if (seen.has(company.id)) return false;
-            seen.add(company.id);
-            return true;
-          }).sort((a, b) => {
-            const query = q.toLowerCase();
-            const score = (name: string) => name.toLowerCase() === query ? 0 : name.toLowerCase().startsWith(query) ? 1 : 2;
-            return score(a.name) - score(b.name) || a.name.localeCompare(b.name);
-          });
-        });
+        setResults(previous => mergeSearchResults(previous, companies, q));
+        if (error || data?.error || data?.warning) {
+          setRegistryStatus(previous => ({ ...previous, [cc]: 'error' }));
+          return;
+        }
         setFirstCachedAt((previous) => previous ?? companies[0]?.cached_at ?? null);
         setRegistryStatus((previous) => ({ ...previous, [cc]: 'done' }));
       } catch {
@@ -173,6 +165,37 @@ export default function SearchResultsPage() {
     setMultipleCountries(false);
     setCountryPrompt(false);
     setSearchParams({});
+  };
+
+  const savedSuggestions = useQuery({
+    queryKey: ['saved-international-matches', q, countryKey],
+    enabled: isGlobal && q.trim().length >= 2 && selectedCountries.length > 0 && !isRegistrationQuery(q),
+    queryFn: async () => {
+      const { data, error } = await supabase.from('companies')
+        .select('id,name,slug,country_code,reg_no,status')
+        .ilike('name', q.trim().replace(/[\\%_]/g, '\\$&'))
+        .not('country_code', 'in', `(${selectedCountries.map(c => c.toUpperCase()).join(',')})`)
+        .order('country_code').order('id').limit(4);
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
+  const retryFailed = async () => {
+    const generation = searchGeneration.current;
+    const codes = selectedCountries.filter(code => registryStatus[code] === 'error');
+    setRegistryStatus(previous => ({ ...previous, ...Object.fromEntries(codes.map(code => [code, 'loading' as const])) }));
+    await Promise.all(codes.map(async cc => {
+      try {
+        const { data, error } = await supabase.functions.invoke('search-companies', { body: { q, country: cc, tenant_id: tenant.id } });
+        if (generation !== searchGeneration.current) return;
+        const rows = (data?.results ?? []).filter((company: Company) => company.country_code?.toLowerCase() === cc);
+        setResults(previous => mergeSearchResults(previous, rows, q));
+        setRegistryStatus(previous => ({ ...previous, [cc]: error || data?.error || data?.warning ? 'error' : 'done' }));
+      } catch {
+        if (generation === searchGeneration.current) setRegistryStatus(previous => ({ ...previous, [cc]: 'error' }));
+      }
+    }));
   };
 
   const failedCountries = selectedCountries.filter((code) => registryStatus[code] === 'error');
@@ -354,13 +377,13 @@ export default function SearchResultsPage() {
             {/* Header */}
             <div className="mb-5">
               <h2 className="text-xl font-semibold mb-1" style={{ color: 'var(--text-heading)' }}>
-                Companies
+                {selectedCountries.length === 1 ? `Results in ${getCountryName(selectedCountries[0])}` : 'Company search results'}
               </h2>
               {!isLoading && dataSource && (
                 <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
                   {dataSource === 'api4all'
-                    ? '🟢 Live data from official registry'
-                    : `⏱ Cached data · ${firstCachedAt ? new Date(firstCachedAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : ''}`}
+                    ? 'Live registry search'
+                    : `Saved registry data · ${firstCachedAt ? new Date(firstCachedAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : ''}`}
                 </p>
               )}
               {Object.keys(registryStatus).length > 0 && (
@@ -397,6 +420,11 @@ export default function SearchResultsPage() {
               )}
             </div>
 
+            {failedCountries.length > 0 && <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-muted p-3 text-sm text-foreground">
+              <span>Search temporarily unavailable for {failedCountries.map(getCountryName).join(', ')}. Any saved results remain below.</span>
+              <Button variant="outline" size="sm" onClick={retryFailed}>Retry unavailable countries</Button>
+            </div>}
+
             {/* Loading skeletons */}
             {isLoading && results.length === 0 && (
               <div className="space-y-3">
@@ -417,9 +445,9 @@ export default function SearchResultsPage() {
               selectedCountries.length === 0
                 ? <p className="text-sm text-muted-foreground">Please select a country.</p>
                 : failedCountries.length > 0
-                  ? <p role="alert" className="text-sm text-muted-foreground">Search unavailable for {failedCountries.map(getCountryName).join(', ')}. Please try again.</p>
+                  ? <p className="text-sm text-muted-foreground">We could not complete this lookup. Please retry above.</p>
                   : q.length >= 2 && results.length === 0
-                    ? <div className="space-y-6">{selectedCountries.map((code) => <InvestigationRequest key={code} query={q} country={code} />)}</div>
+                    ? <div className="space-y-6">{selectedCountries.map((code) => <div key={code}><p className="mb-3 text-sm text-muted-foreground">No matches found in {getCountryName(code)}.</p><InvestigationRequest query={q} country={code} /></div>)}</div>
                     : <EmptyState message="No Companies yet" />
             )}
 
@@ -427,7 +455,7 @@ export default function SearchResultsPage() {
             {filtered.length > 0 && (
               <div className="rounded-lg border overflow-hidden" style={{ borderColor: 'var(--bg-border)', backgroundColor: '#fff' }}>
                 <div
-                  className="hidden md:grid grid-cols-[minmax(0,1fr)_140px_120px_90px_190px] gap-4 px-4 py-2 text-[11px] font-semibold uppercase tracking-wider border-b"
+                  className="hidden xl:grid grid-cols-[minmax(0,1fr)_140px_120px_90px_190px] gap-4 px-4 py-2 text-[11px] font-semibold uppercase tracking-wider border-b"
                   style={{ color: 'var(--text-muted)', backgroundColor: 'var(--bg-subtle)', borderColor: 'var(--bg-border)' }}
                 >
                   <span>Company</span><span>Jurisdiction</span><span>Reg. No.</span><span>Status</span><span className="text-right">Actions</span>
@@ -444,7 +472,7 @@ export default function SearchResultsPage() {
                       <li
                         key={company.id}
                         data-testid="search-result-row"
-                        className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_140px_120px_90px_190px] gap-x-4 gap-y-1.5 px-4 py-3 border-b last:border-b-0 items-center cursor-pointer transition-colors hover:bg-[var(--bg-subtle)]"
+                        className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_120px_100px_80px_160px] gap-x-4 gap-y-1.5 px-4 py-3 border-b last:border-b-0 items-center cursor-pointer transition-colors hover:bg-[var(--bg-subtle)]"
                         style={{ borderColor: 'var(--bg-border)' }}
                         onClick={() => navigate(profileUrl)}
                       >
@@ -466,6 +494,7 @@ export default function SearchResultsPage() {
                               <Landmark className="w-3 h-3" aria-hidden />
                               Official register · {code}
                             </span>
+                            {company.registered_address && <span className="text-xs text-muted-foreground">{company.registered_address}</span>}
                             {company.legal_form && (
                               <span className="text-xs truncate" style={{ color: 'var(--text-muted)' }}>{company.legal_form}</span>
                             )}
@@ -515,6 +544,19 @@ export default function SearchResultsPage() {
                 </ul>
               </div>
             )}
+
+            {isGlobal && selectedCountries.length > 0 && !isRegistrationQuery(q) && (savedSuggestions.isError || (savedSuggestions.data?.length ?? 0) > 0) && <section aria-label="Also found in other countries" className="mt-6 border-t border-border pt-5">
+              <h2 className="text-base font-semibold text-foreground">Also found in other countries</h2>
+              <p className="mt-1 mb-3 text-xs text-muted-foreground">Exact-name matches from saved company records. No additional live searches have been run.</p>
+              {savedSuggestions.isError ? <Button variant="outline" size="sm" onClick={() => savedSuggestions.refetch()}>Retry saved matches</Button> : <ul className="divide-y divide-border">
+                {savedSuggestions.data?.slice(0, 3).map(company => <li key={company.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                  <div><Link className="text-sm font-semibold text-foreground hover:underline" to={`/company/${company.slug ?? company.id}`}>{company.name}</Link><p className="mt-1 text-xs text-muted-foreground">{getCountryName(company.country_code)} · {company.reg_no ?? 'Registration number unavailable'}</p></div>
+                  <Link to={`/company/${company.slug ?? company.id}`} className="text-xs font-medium text-primary hover:underline">View company</Link>
+                </li>)}
+              </ul>}
+              <Button variant="outline" size="sm" className="mt-3" onClick={() => setMultipleCountries(true)}>Search other countries</Button>
+            </section>}
+            {isGlobal && isRegistrationQuery(q) && selectedCountries.length === 1 && <Button variant="outline" size="sm" className="mt-5" onClick={() => setMultipleCountries(true)}>Search other countries</Button>}
 
             {isLoading && results.length > 0 && (
               <div className="mt-4">

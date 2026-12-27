@@ -17,3 +17,5 @@
 - [x] Assess Revolut payment options: Revolut Pay is available through Stripe; no separate connector
 
 - [x] Polish mobile search, navigation and footer; align directory counts and remove unverified trust claims; verified at 320, 390, 1183 and 1280px
+
+- [x] Adapt storefront reference: compact navigation, globe and shortcuts, clearer search states, wider report list and mobile ordering; verified desktop/mobile, live company ordering, saved suggestions and partial-error retries

@@ -130,7 +130,7 @@ export default function Navbar() {
             </Link>
 
             {/* ── Desktop nav ── */}
-            <div className="hidden md:flex items-center gap-1">
+            <div className="hidden lg:flex items-center gap-1">
 
 
               {/* Products mega menu */}
@@ -141,7 +141,7 @@ export default function Navbar() {
                   className="flex items-center gap-1 px-3 py-2 text-sm font-medium rounded transition-colors"
                   style={menuBtnStyle('reports')}
                 >
-                  Products
+                  Reports
                   <ChevronDown className={`w-3.5 h-3.5 transition-transform ${openMenu === 'reports' ? 'rotate-180' : ''}`} />
                 </button>
 
@@ -265,29 +265,11 @@ export default function Navbar() {
                 Which report?
               </Link>
 
-              <Link
-                to="/about"
-                className="px-3 py-2 text-sm font-medium rounded transition-colors"
-                style={{ color: 'var(--text-body)' }}
-                onMouseOver={(e) => (e.currentTarget.style.color = 'var(--brand-accent)')}
-                onMouseOut={(e) => (e.currentTarget.style.color = 'var(--text-body)')}
-              >
-                About
-              </Link>
-
-              <Link
-                to="/contact"
-                className="px-3 py-2 text-sm font-medium rounded transition-colors"
-                style={{ color: 'var(--text-body)' }}
-                onMouseOver={(e) => (e.currentTarget.style.color = 'var(--brand-accent)')}
-                onMouseOut={(e) => (e.currentTarget.style.color = 'var(--text-body)')}
-              >
-                Contact
-              </Link>
+              <Link to={tenant?.slug === 'icw' ? '/#country-coverage' : `/country/${tenant?.country_code?.toLowerCase() ?? 'cy'}`} className="px-3 py-2 text-sm font-medium text-foreground hover:text-primary">Country coverage</Link>
             </div>
 
             {/* ── Auth / User ── */}
-            <div className="hidden md:flex items-center gap-2">
+            <div className="hidden lg:flex items-center gap-2">
               {/* Country site switcher */}
               <CountrySwitcher />
 
@@ -334,15 +316,6 @@ export default function Navbar() {
                     onMouseOut={(e) => { e.currentTarget.style.borderColor = 'transparent'; }}
                   >
                     Sign In
-                  </Link>
-                  <Link
-                    to="/register"
-                    className="px-4 py-2 text-sm font-semibold rounded text-white transition-all active:scale-95"
-                    style={{ backgroundColor: 'var(--brand-accent)', borderRadius: '6px' }}
-                    onMouseOver={(e) => (e.currentTarget.style.backgroundColor = 'var(--brand-accent-hover)')}
-                    onMouseOut={(e) => (e.currentTarget.style.backgroundColor = 'var(--brand-accent)')}
-                  >
-                    Register
                   </Link>
                 </>
               ) : (
@@ -424,7 +397,7 @@ export default function Navbar() {
             </div>
 
             {/* ── Mobile cart + hamburger ── */}
-            <div className="md:hidden flex items-center gap-1">
+            <div className="lg:hidden flex items-center gap-1">
               <CurrencySwitcher compact />
               <NotificationBell />
               <Link
@@ -528,7 +501,7 @@ function MobileMenu({
   const mobileCertsOn = certificatesAvailableFor(tenant?.country_code, useCertificateCountries());
 
   return (
-    <div className="md:hidden fixed inset-0 z-40" onClick={onClose}>
+    <div className="lg:hidden fixed inset-0 z-40" onClick={onClose}>
       <div className="absolute inset-0 bg-black/40" />
       <div
         className="absolute right-0 top-0 h-full w-72 bg-white shadow-2xl flex flex-col"
@@ -557,6 +530,7 @@ function MobileMenu({
           {[
             { to: '/', label: 'Home' },
             { to: '/company/search', label: 'Search Companies' },
+            { to: '/#country-coverage', label: 'Country coverage' },
             { to: '/pricing', label: 'Pricing' },
             { to: '/report-advisor', label: 'Which report?' },
           ].map(({ to, label }) => (

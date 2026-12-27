@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState as useStateReact } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
-import { FileCheck, Briefcase, FileText, Map as MapIcon, Building2, Users, Search, ClipboardList, Mail } from 'lucide-react';
+import { FileCheck, Briefcase, FileText, Map as MapIcon, Building2, Users, Search, ClipboardList, Mail, ArrowRight } from 'lucide-react';
 import { ProductIcon } from '../components/ui/ProductIcon';
 import PageLayout from '../components/layout/PageLayout';
 import SearchWidget from '../components/search/SearchWidget';
@@ -48,6 +48,10 @@ function useScrollReveal() {
 export default function HomePage() {
   const { tenant, isLoading: tenantLoading } = useTenant();
   const { countries } = useCountries();
+  const location = useLocation();
+  useEffect(() => {
+    if (location.hash === '#country-coverage') document.getElementById('country-coverage')?.scrollIntoView();
+  }, [location.hash, countries.length]);
   const [products, setProducts] = useState<Product[]>([]);
   const [productsLoading, setProductsLoading] = useState(true);
 
@@ -108,9 +112,9 @@ export default function HomePage() {
       {/* ═══════════════════════════════════════════════════
           SECTION 1 — HERO (solid institutional navy)
       ═══════════════════════════════════════════════════ */}
-      <section className="relative z-20 isolate px-4 pt-20 pb-24 md:pt-28 md:pb-32">
+      <section className="relative z-20 isolate px-4 pt-12 pb-14 md:pt-16 md:pb-20">
         <div className="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden>
-          <div className="hero-mesh"><div className="hero-grid-overlay" /></div>
+          <div className="hero-mesh" />
         </div>
 
         <div className="relative z-10 max-w-6xl mx-auto grid lg:grid-cols-[1.6fr_1fr] gap-10 lg:gap-12 items-center">
@@ -142,7 +146,7 @@ export default function HomePage() {
                 </h1>
 
                 <p className="text-lg md:text-xl mb-10 max-w-xl mx-auto lg:mx-0 text-pretty animate-fade-in-up" style={{ color: 'rgba(226,232,240,0.78)', animationDelay: '160ms' }}>
-                  {isGlobal && coverage.total > 0 ? `Company reports across ${coverage.total} listed jurisdictions, including ${coverage.onRequest} by request. No subscription — pay only for the report you need.` : hero.subtitle}
+                  {isGlobal && coverage.total > 0 ? 'Search for a company and order credit reports, ownership information and official documents.' : hero.subtitle}
                 </p>
               </>
             )}
@@ -185,9 +189,29 @@ export default function HomePage() {
             )}
           </div>
 
-          <div className="lg:-translate-y-10">
+          <div className="relative hidden lg:block lg:-translate-y-4">
+            <div className="absolute -inset-y-28 left-[-30%] right-0 overflow-hidden pointer-events-none">
+            <svg aria-hidden="true" data-testid="hero-globe" viewBox="0 0 600 600" className="absolute right-0 top-0 h-full w-full pointer-events-none" fill="none" style={{ color: 'var(--brand-accent)', opacity: 0.28 }}>
+              <circle cx="300" cy="300" r="275" stroke="currentColor" />
+              {[70, 140, 210].map(rx => <ellipse key={rx} cx="300" cy="300" rx={rx} ry="275" stroke="currentColor" />)}
+              {[100, 190, 280, 370, 460].map(y => <path key={y} d={`M ${300 - Math.sqrt(275 ** 2 - (y - 300) ** 2)} ${y} Q 300 ${y + 65} ${300 + Math.sqrt(275 ** 2 - (y - 300) ** 2)} ${y}`} stroke="currentColor" />)}
+              <path d="M25 300H575M300 25V575" stroke="currentColor" />
+            </svg>
+            </div>
+            <div className="relative z-10">
             <HeroSampleDossier preferCountry={isGlobal ? heroCountry : tenant?.country_code} />
+            </div>
           </div>
+        </div>
+      </section>
+
+      <section aria-label="Explore reports" className="border-b border-border bg-card">
+        <div className="max-w-6xl mx-auto grid sm:grid-cols-3 px-4 py-3 sm:py-5 divide-y sm:divide-y-0 sm:divide-x divide-border">
+          {[
+            { label: 'Check credit risk', to: '/report?type=global-credit-report' },
+            { label: 'Verify ownership', to: '/report?type=global-structure-report' },
+            { label: 'Order official documents', to: '/certificates' },
+          ].map(({ label, to }) => <Link key={label} to={to} className="flex items-center justify-between sm:justify-center gap-4 px-4 py-3 text-sm font-semibold text-primary hover:underline">{label}<ArrowRight className="w-4 h-4" aria-hidden /></Link>)}
         </div>
       </section>
 
@@ -286,7 +310,7 @@ export default function HomePage() {
           SECTION 2.6 — INTERACTIVE WORLD COVERAGE MAP (ICW only)
       ═══════════════════════════════════════════════════ */}
       {isGlobal && countries.length > 0 && (
-        <section className="py-20 px-4" style={{ backgroundColor: '#fff' }}>
+        <section id="country-coverage" className="scroll-mt-20 py-20 px-4" style={{ backgroundColor: '#fff' }}>
           <div className="max-w-6xl mx-auto">
             <div className="text-center mb-10">
               <div

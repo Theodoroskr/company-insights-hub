@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { Sparkles, Loader2, ArrowRight } from 'lucide-react';
 import PageLayout from '../components/layout/PageLayout';
@@ -17,9 +17,12 @@ const COUNTRIES = [
 interface Rec { recommended: string; reason: string; alternatives: { slug: string; reason: string }[] }
 
 export default function ReportAdvisorPage() {
+  const [params] = useSearchParams();
+  const selectedCompany = params.get('company');
+  const companySlug = params.get('companySlug');
   const { tenant } = useTenant();
   const vat = getVatRate(tenant?.slug);
-  const [country, setCountry] = useState('CY');
+  const [country, setCountry] = useState(COUNTRIES.some(([code]) => code === params.get('country')) ? params.get('country')! : params.has('country') ? 'OTHER' : 'CY');
   const [needs, setNeeds] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -72,6 +75,8 @@ export default function ReportAdvisorPage() {
         <div className="flex items-center gap-2 text-primary mb-2"><Sparkles className="w-5 h-5" /><span className="text-sm font-semibold">AI-powered</span></div>
         <h1 className="text-3xl font-bold text-foreground">Which report do I need?</h1>
         <p className="text-muted-foreground mt-2">Tell us where the company is registered and what you need to check. We'll recommend the best report or KYB package.</p>
+
+        {selectedCompany && companySlug && <div className="mt-5 rounded-md border border-border bg-card p-4 text-sm text-foreground">Advice for <strong>{selectedCompany}</strong><Link className="ml-3 text-primary hover:underline" to={`/company/${encodeURIComponent(companySlug)}`}>Back to company and reports</Link></div>}
 
         <form onSubmit={submit} className="mt-8 space-y-4 rounded-xl border border-border bg-card p-6">
           <label className="block">

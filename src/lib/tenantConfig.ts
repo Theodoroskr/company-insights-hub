@@ -50,7 +50,7 @@ export function getTenantHero(
   if (slug === 'icw') {
     return {
       badge: 'Company intelligence · Pay-per-report',
-      h1: 'Global company intelligence, on demand.',
+      h1: 'Company intelligence, worldwide.',
       subtitle:
         'Company reports across our listed jurisdictions. No subscription, no sales call — pay only for the report you need.',
       productLandingHeroH1: 'Global Company Intelligence',
