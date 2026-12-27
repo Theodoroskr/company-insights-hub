@@ -266,6 +266,16 @@ export default function Navbar() {
               </Link>
 
               <Link to={tenant?.slug === 'icw' ? '/#country-coverage' : `/country/${tenant?.country_code?.toLowerCase() ?? 'cy'}`} className="px-3 py-2 text-sm font-medium text-foreground hover:text-primary">Country coverage</Link>
+
+              <Link
+                to="/about"
+                className="px-3 py-2 text-sm font-medium rounded transition-colors"
+                style={{ color: 'var(--text-body)' }}
+                onMouseOver={(e) => (e.currentTarget.style.color = 'var(--brand-accent)')}
+                onMouseOut={(e) => (e.currentTarget.style.color = 'var(--text-body)')}
+              >
+                About us
+              </Link>
             </div>
 
             {/* ── Auth / User ── */}
@@ -588,7 +598,7 @@ function MobileMenu({
 
           {/* Bottom links */}
           {[
-            { to: '/about', label: 'About' },
+            { to: '/about', label: 'About us' },
             { to: '/contact', label: 'Contact' },
           ].map(({ to, label }) => (
             <Link
