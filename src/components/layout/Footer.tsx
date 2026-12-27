@@ -53,6 +53,7 @@ export default function Footer() {
               brandName={tenant?.brand_name ?? 'Companies House'}
               variant="dark"
               size="lg"
+              showEndorsement={false}
             />
             <p className="text-sm mt-2" style={{ color: 'rgba(255,255,255,0.7)' }}>
               Professional company intelligence, delivered digitally.
@@ -104,7 +105,7 @@ export default function Footer() {
             >
               Our countries
             </p>
-            <div className="flex flex-wrap gap-x-6 gap-y-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-3">
               {sites.map((site) => {
                 const isCurrent = site.slug === tenant?.slug;
                 return (
@@ -137,7 +138,7 @@ export default function Footer() {
           </p>
           {tenant?.footer_disclaimer && (
             <p
-              className="text-xs max-w-md text-right"
+              className="text-xs max-w-md text-left sm:text-right"
               style={{ color: 'rgba(255,255,255,0.5)', fontStyle: 'italic' }}
             >
               {tenant.footer_disclaimer}

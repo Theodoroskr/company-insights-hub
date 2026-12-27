@@ -15,3 +15,5 @@
 - [ ] Security batch 2: committed admin password, public company data/UK lookups
 - [x] Connect real Stripe card checkout and confirmed-payment fulfilment; browser-tested paid UK report delivery
 - [x] Assess Revolut payment options: Revolut Pay is available through Stripe; no separate connector
+
+- [x] Polish mobile search, navigation and footer; align directory counts and remove unverified trust claims; verified at 320, 390, 1183 and 1280px

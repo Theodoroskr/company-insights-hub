@@ -49,13 +49,13 @@ export function getTenantHero(
 
   if (slug === 'icw') {
     return {
-      badge: '200+ Countries · Instant · Pay-Per-Report',
+      badge: 'Company intelligence · Pay-per-report',
       h1: 'Global company intelligence, on demand.',
       subtitle:
-        'Instant KYB and company reports across 200+ jurisdictions. No subscription, no sales call — pay only for the report you need.',
+        'Company reports across our listed jurisdictions. No subscription, no sales call — pay only for the report you need.',
       productLandingHeroH1: 'Global Company Intelligence',
       productLandingHeroSubtitle:
-        'Instant company reports, KYB intelligence and compliance screening across 200+ jurisdictions.',
+        'Company reports, KYB intelligence and compliance screening across our listed jurisdictions.',
       typingWords: [
         'Unlocking',
         'Global Credit Report',

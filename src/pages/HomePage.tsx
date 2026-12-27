@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState as useStateReact } from 'react';
 import { Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
-import { Shield, Database, Zap, Globe, Lock, FileCheck, BadgeCheck, Briefcase, FileText, Map as MapIcon, Building2, Users, Search, ClipboardList, Mail } from 'lucide-react';
+import { FileCheck, Briefcase, FileText, Map as MapIcon, Building2, Users, Search, ClipboardList, Mail } from 'lucide-react';
 import { ProductIcon } from '../components/ui/ProductIcon';
 import PageLayout from '../components/layout/PageLayout';
 import SearchWidget from '../components/search/SearchWidget';
@@ -16,14 +16,8 @@ import { getTenantHero } from '../lib/tenantConfig';
 import { supabase } from '../lib/supabase';
 import type { Product } from '../types/database';
 import { useState } from 'react';
+import { getCoverageSummary } from '../lib/coverage';
 
-
-const TRUST_BADGES = [
-  { icon: <Shield className="w-5 h-5" />, text: 'Secure payments via Stripe' },
-  { icon: <Database className="w-5 h-5" />, text: 'Official registry data' },
-  { icon: <Zap className="w-5 h-5" />, text: 'Instant digital delivery' },
-  { icon: <Globe className="w-5 h-5" />, text: 'Trusted local source' },
-];
 
 function useScrollReveal() {
   const ref = useRef<HTMLDivElement>(null);
@@ -65,7 +59,7 @@ export default function HomePage() {
   })();
   const hero = getTenantHero(tenant?.slug, tenant?.brand_name);
   const [heroCountry, setHeroCountry] = useState('');
-  const coveredCount = countries.filter((c) => c.iso2 && c.coverage_tier !== 'on_request').length;
+  const coverage = getCoverageSummary(countries);
   const popular = ['CY', 'GB', 'GR', 'MT', 'RO', 'AE']
     .map((code) => countries.find((c) => c.code.toUpperCase() === code))
     .filter((c): c is NonNullable<typeof c> => !!c);
@@ -96,7 +90,6 @@ export default function HomePage() {
   }, [tenant]);
 
   // Scroll reveal refs
-  const trustRef = useScrollReveal();
   const productsRef = useScrollReveal();
   const howItWorksRef = useScrollReveal();
 
@@ -130,12 +123,12 @@ export default function HomePage() {
             ) : (
               <>
                 <div
-                  className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full mb-7 text-[11px] font-semibold uppercase tracking-[0.18em] animate-fade-in-up"
+                  className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full mb-7 text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.08em] sm:tracking-[0.18em] animate-fade-in-up"
                   style={{ background: 'rgba(255,255,255,0.06)', color: 'rgba(255,255,255,0.85)', border: '1px solid rgba(255,255,255,0.14)' }}
                 >
-                  <span className="w-1.5 h-1.5 rounded-full" style={{ background: 'var(--status-active)' }} />
-                  {isGlobal && coveredCount > 0
-                    ? <>Official registry data · <span className="tabular-nums">{coveredCount}</span> jurisdictions</>
+                  <span className="w-1.5 h-1.5 shrink-0 rounded-full" style={{ background: 'var(--status-active)' }} />
+                  {isGlobal && coverage.total > 0
+                    ? <span>Company intelligence · {coverage.total} listed jurisdictions</span>
                     : (hero.badge ?? 'Official registry data')}
                 </div>
 
@@ -149,7 +142,7 @@ export default function HomePage() {
                 </h1>
 
                 <p className="text-lg md:text-xl mb-10 max-w-xl mx-auto lg:mx-0 text-pretty animate-fade-in-up" style={{ color: 'rgba(226,232,240,0.78)', animationDelay: '160ms' }}>
-                  {hero.subtitle}
+                  {isGlobal && coverage.total > 0 ? `Company reports across ${coverage.total} listed jurisdictions, including ${coverage.onRequest} by request. No subscription — pay only for the report you need.` : hero.subtitle}
                 </p>
               </>
             )}
@@ -198,77 +191,8 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Live activity ticker — ICW only */}
-      {isGlobal && countries.length > 0 && <RegistryStatusBar countries={countries} />}
-      <section
-        ref={trustRef}
-        className="py-10 px-4"
-        style={{
-          backgroundColor: '#fff',
-          borderBottom: '1px solid var(--bg-border)',
-        }}
-      >
-        <div className="max-w-5xl mx-auto">
-          {/* Stats row */}
-          <div className="flex flex-wrap items-center justify-center gap-10 md:gap-16 mb-8">
-            {[
-              { value: '10,000+', label: 'Reports Delivered' },
-              { value: '500+', label: 'Business Clients' },
-              { value: '99.9%', label: 'Uptime SLA' },
-            ].map(({ value, label }) => (
-              <div key={label} className="text-center">
-                <div
-                  className="text-2xl md:text-3xl font-extrabold"
-                  style={{ color: 'var(--brand-primary)' }}
-                >
-                  {value}
-                </div>
-                <div className="text-xs mt-1 uppercase tracking-wider font-medium" style={{ color: 'var(--text-muted)' }}>
-                  {label}
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {/* Feature badges */}
-          <div className="flex flex-wrap items-center justify-center gap-6 md:gap-8 mb-6">
-            {TRUST_BADGES.map(({ icon, text }) => (
-              <div key={text} className="flex items-center gap-2">
-                <span style={{ color: 'var(--brand-accent)' }}>{icon}</span>
-                <span className="text-sm" style={{ color: 'var(--text-muted)' }}>
-                  {text}
-                </span>
-              </div>
-            ))}
-          </div>
-
-          {/* Compliance badges */}
-          <div
-            className="flex flex-wrap items-center justify-center gap-4 pt-6"
-            style={{ borderTop: '1px solid var(--bg-border)' }}
-          >
-            {[
-              { icon: <Lock className="w-4 h-4" />, label: 'SSL Encrypted' },
-              { icon: <Shield className="w-4 h-4" />, label: 'GDPR Compliant' },
-              { icon: <FileCheck className="w-4 h-4" />, label: 'Official Registry Data' },
-              { icon: <BadgeCheck className="w-4 h-4" />, label: 'ISO 27001' },
-            ].map(({ icon, label }) => (
-              <div
-                key={label}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium"
-                style={{
-                  backgroundColor: 'var(--bg-subtle)',
-                  color: 'var(--text-muted)',
-                  border: '1px solid var(--bg-border)',
-                }}
-              >
-                {icon}
-                {label}
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
+      {/* One factual strip, sourced from the current directory. */}
+      <RegistryStatusBar countries={isGlobal ? countries : countries.filter(c => c.code === tenant?.country_code)} />
 
       {/* ═══════════════════════════════════════════════════
           SECTION 2.5 — USE CASES + WORLD MAP (ICW only)
@@ -304,7 +228,7 @@ export default function HomePage() {
                   icon: <Briefcase className="w-6 h-6" />,
                   tag: 'Cross-Border Counterparty Check',
                   title: 'Verify a foreign supplier in minutes',
-                  desc: 'Instant KYB and structure report on any company in 200+ jurisdictions. Built for legal, finance and procurement teams onboarding international counterparties.',
+                  desc: `Company reports across ${coverage.total} listed jurisdictions, with availability and delivery terms shown before ordering. For legal, finance and procurement teams checking international counterparties.`,
                   bullet: 'Typical use: M&A target screening, supplier onboarding, sanctions context.',
                 },
                 {
@@ -370,13 +294,13 @@ export default function HomePage() {
                 style={{ backgroundColor: 'var(--tier-premium-bg)', color: 'var(--tier-premium)' }}
               >
                 <MapIcon className="w-3.5 h-3.5" />
-                Live Global Coverage
+                Jurisdiction directory
               </div>
               <h2 className="text-3xl md:text-4xl font-bold mb-3" style={{ color: 'var(--text-heading)' }}>
                 The world, color-coded by data depth
               </h2>
               <p className="text-base max-w-2xl mx-auto" style={{ color: 'var(--text-muted)' }}>
-                Hover any country for instant coverage, risk band and SLA. Click for the full country dashboard.
+                Explore our listed jurisdictions. Registry coverage and by-request availability are shown separately; delivery terms depend on the report and country.
               </p>
             </div>
             <WorldCoverageMap countries={countries} />
@@ -638,7 +562,7 @@ function ProductCard({ product, delay }: { product: Product; delay: number }) {
 
       {product.description && (
         <p className="text-sm mb-4" style={{ color: 'var(--text-body)' }}>
-          {product.description}
+          {product.description.replace(/200\+ (countries|jurisdictions)/g, 'listed jurisdictions')}
         </p>
       )}
 

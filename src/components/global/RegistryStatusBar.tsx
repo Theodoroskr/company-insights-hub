@@ -1,5 +1,6 @@
-import React, { useMemo } from 'react';
-import { Database, ShieldCheck, Landmark } from 'lucide-react';
+import React from 'react';
+import { Database, Globe, ClipboardList } from 'lucide-react';
+import { getCoverageSummary } from '../../lib/coverage';
 import type { Country } from '../../types/database';
 
 interface RegistryStatusBarProps {
@@ -12,20 +13,17 @@ interface RegistryStatusBarProps {
  * from the countries table, nothing is invented.
  */
 export default function RegistryStatusBar({ countries }: RegistryStatusBarProps) {
-  const covered = useMemo(
-    () => countries.filter((c) => c.iso2 && c.coverage_tier !== 'on_request').length,
-    [countries]
-  );
-
+  const coverage = getCoverageSummary(countries);
+  if (!coverage.total) return null;
   const items = [
-    { icon: Database, label: 'Registry coverage', value: `${covered} jurisdictions` },
-    { icon: Landmark, label: 'Source', value: 'Official company registers' },
-    { icon: ShieldCheck, label: 'Screening', value: 'Sanctions · PEP · Adverse media' },
+    { icon: Globe, label: 'Listed jurisdictions', value: String(coverage.total) },
+    { icon: Database, label: 'Registry coverage', value: String(coverage.registry) },
+    { icon: ClipboardList, label: 'By request', value: String(coverage.onRequest) },
   ];
 
   return (
     <div
-      className="w-full"
+      className="w-full" aria-label="Jurisdiction coverage summary"
       style={{ backgroundColor: 'var(--bg-subtle)', borderTop: '1px solid var(--bg-border)', borderBottom: '1px solid var(--bg-border)' }}
     >
       <div className="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-x-8 gap-y-2">

@@ -1,4 +1,3 @@
-import { getTenantLocale } from '@/lib/tenantConfig';
 import React, { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Menu, X, ChevronDown, User, LogOut, Settings, Package, Download, ShoppingCart, Building2, FileText } from 'lucide-react';
@@ -117,7 +116,7 @@ export default function Navbar() {
             {/* ── Logo ── */}
             <Link
               to="/"
-              className="flex-shrink-0 flex items-center gap-2 transition-opacity hover:opacity-80"
+              className="min-w-0 flex items-center gap-2 transition-opacity hover:opacity-80"
               aria-label={`${tenant?.brand_name ?? 'Companies House'} home`}
             >
               <BrandMark
@@ -126,10 +125,8 @@ export default function Navbar() {
                 size="md"
                 showEndorsement={false}
                 tagline="Company intelligence, worldwide."
+                className="min-w-0 max-w-full"
               />
-              <span className="text-xl leading-none" aria-hidden="true">
-                {getTenantLocale(tenant?.slug).flag}
-              </span>
             </Link>
 
             {/* ── Desktop nav ── */}

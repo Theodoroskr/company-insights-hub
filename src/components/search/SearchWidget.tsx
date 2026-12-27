@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, Loader2, ChevronDown, X, Building2, MapPin, Hash, CornerDownLeft, ArrowUpDown } from 'lucide-react';
+import { Search, Loader2, ChevronDown, X, Building2, MapPin, Hash, CornerDownLeft, ArrowUpDown, Globe } from 'lucide-react';
 import { describeSicCode } from '../../lib/sicCodes';
 import { supabase } from '../../lib/supabase';
 import { useTenant } from '../../lib/tenant';
@@ -242,30 +242,30 @@ export default function SearchWidget({
   return (
     <div ref={containerRef} className={`w-full ${isHero ? 'max-w-3xl mx-auto' : 'max-w-2xl'}`}>
       <div
-        className={`flex rounded-lg overflow-visible shadow-lg ${isHero ? 'shadow-xl' : 'shadow-md'}`}
+        className={`grid grid-cols-[minmax(0,1fr)_auto] sm:flex rounded-lg overflow-visible shadow-lg ${isHero ? 'shadow-xl' : 'shadow-md'}`}
         style={{ background: '#fff', border: '1px solid var(--bg-border)' }}
       >
         {/* ── Country selector panel ── */}
-        <div className="relative flex-shrink-0">
+        <div className="relative col-span-2 sm:col-span-1 flex-shrink-0 border-b sm:border-b-0" style={{ borderColor: 'var(--bg-border)' }}>
           <Button variant="ghost"
             type="button"
             disabled={!isGlobal}
             onClick={() => isGlobal && setShowAllCountries((v) => !v)}
-            className={`flex items-center gap-2 px-4 border-r font-medium text-sm whitespace-nowrap select-none transition-colors ${
-              isHero ? 'h-14 w-[150px] sm:w-[200px]' : 'h-11 w-[130px] sm:w-[150px]'
+            className={`flex items-center gap-2 px-4 sm:border-r font-medium text-sm whitespace-nowrap select-none transition-colors ${
+              isHero ? 'h-12 sm:h-14 w-full sm:w-[200px]' : 'h-11 w-full sm:w-[150px]'
             } ${isGlobal ? 'cursor-pointer hover:bg-gray-50' : 'cursor-default'}`}
             style={{
               borderColor: 'var(--bg-border)',
               color: activeCountry ? 'var(--text-body)' : 'var(--text-muted)',
               backgroundColor: 'var(--bg-subtle)',
-              borderRadius: '8px 0 0 8px',
+              borderRadius: '6px',
             }}
             aria-label={isGlobal ? "Select country" : "Search country"}
             aria-haspopup={isGlobal ? 'listbox' : undefined}
             aria-expanded={isGlobal ? showAllCountries : undefined}
           >
             <span className="text-base leading-none">
-              {activeCountry?.flag_emoji ?? '🌍'}
+              {activeCountry?.flag_emoji ?? <Globe className="w-4 h-4" />}
             </span>
             <span className="flex-1 text-left truncate">
               {activeCountry?.name ?? 'Choose country'}
@@ -342,8 +342,8 @@ export default function SearchWidget({
               if (results.length > 0) setShowResults(true);
               if (isGlobal && !selectedCountry) setShowAllCountries(true);
             }}
-            placeholder="Search by company name or registration number..."
-            className={`w-full pr-12 outline-none bg-transparent ${isHero ? 'h-14 px-4 text-base' : 'h-11 px-3 text-sm'}`}
+            placeholder="Name or reg. no."
+            className={`w-full pr-8 sm:pr-10 outline-none bg-transparent ${isHero ? 'h-14 px-3 sm:px-4 text-sm sm:text-base' : 'h-11 px-3 text-sm'}`}
             style={{ color: 'var(--text-body)' }}
             aria-label="Search companies"
             autoComplete="off"
@@ -527,7 +527,7 @@ export default function SearchWidget({
         <Button variant="ghost"
           type="button"
           onClick={handleSearch}
-          className={`flex items-center justify-center flex-shrink-0 font-semibold transition-all active:scale-95 ${isHero ? 'w-14' : 'w-11'}`}
+          className={`flex items-center justify-center flex-shrink-0 font-semibold transition-all active:scale-95 ${isHero ? 'h-14 w-14' : 'h-11 w-11'}`}
           style={{
             backgroundColor: 'var(--brand-accent)',
             borderRadius: '0 6px 6px 0',
@@ -545,7 +545,7 @@ export default function SearchWidget({
       </div>
 
       {/* Hint for global tenant when no country picked */}
-      {isGlobal && !selectedCountry && (
+      {isGlobal && !selectedCountry && query.trim().length > 0 && (
         <p
           className={`text-xs mt-2 ${isHero ? 'text-center' : 'text-left'}`}
           style={{ color: 'var(--text-muted)' }}

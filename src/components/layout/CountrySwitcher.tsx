@@ -70,9 +70,8 @@ export default function CountrySwitcher() {
         aria-expanded={open}
       >
         <span className="text-base leading-none" aria-hidden>
-          {currentFlag}
+          {tenant?.slug === 'icw' ? <Globe className="w-4 h-4" /> : currentFlag}
         </span>
-        <Globe className="w-3.5 h-3.5" style={{ color: 'var(--text-muted)' }} />
         <ChevronDown
           className={`w-3.5 h-3.5 transition-transform ${open ? 'rotate-180' : ''}`}
           style={{ color: 'var(--text-muted)' }}

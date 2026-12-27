@@ -38,7 +38,7 @@ function Wordmark({ height, isDark }: { height: number; isDark: boolean }) {
       height={height}
       role="img"
       aria-label="Infocredit World"
-      style={{ display: 'block', flexShrink: 0 }}
+      style={{ display: 'block', flexShrink: 0, maxWidth: '100%' }}
     >
       <title>infocreditworld</title>
       <rect x="2" y="7" width="10" height="10" fill={blue} />
@@ -76,7 +76,7 @@ export default function BrandMark({
             fontWeight: 500,
             fontSize: s.tagline,
             color: taglineColor,
-            whiteSpace: 'nowrap',
+            whiteSpace: 'normal',
             lineHeight: 1.1,
           }}
         >

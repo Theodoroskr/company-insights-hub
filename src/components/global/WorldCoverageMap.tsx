@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import CountryFlag from '../ui/CountryFlag';
 import CoverageTierBadge from '../ui/CoverageTierBadge';
 import RiskTrafficLight from '../ui/RiskTrafficLight';
+import { getCoverageSummary } from '../../lib/coverage';
 import type { Country } from '../../types/database';
 
 // Public TopoJSON of world countries (no API key)
@@ -52,20 +53,16 @@ export default function WorldCoverageMap({ countries }: WorldCoverageMapProps) {
     return map;
   }, [countries]);
 
-  const stats = useMemo(() => {
-    const premium = countries.filter((c) => c.coverage_tier === 'premium').length;
-    const standard = countries.filter((c) => c.coverage_tier === 'standard').length;
-    const onreq = countries.filter((c) => c.coverage_tier === 'on_request').length;
-    return { premium, standard, onreq, total: premium + standard + onreq };
-  }, [countries]);
+  const stats = getCoverageSummary(countries);
 
   return (
     <div className="relative w-full">
-      {/* Stats above map */}
+      {/* Counts use the same directory definition as the hero and summary. */}
+      <p className="text-sm text-center mb-3" style={{ color: 'var(--text-muted)' }}>{stats.total} listed jurisdictions · {stats.registry} registry-covered · {stats.onRequest} by request</p>
       <div className="flex flex-wrap items-center justify-center gap-4 md:gap-6 mb-6">
-        <LegendDot color={TIER_FILL.premium} label={`${stats.premium} Premium · Instant`} />
-        <LegendDot color={TIER_FILL.standard} label={`${stats.standard} Standard · 24h`} />
-        <LegendDot color={TIER_FILL.on_request} label={`${stats.onreq} On Request`} />
+        <LegendDot color={TIER_FILL.premium} label={`${stats.premium} Premium registry coverage`} />
+        <LegendDot color={TIER_FILL.standard} label={`${stats.standard} Standard registry coverage`} />
+        <LegendDot color={TIER_FILL.on_request} label={`${stats.onRequest} By request`} />
       </div>
 
       <div className="relative rounded-2xl overflow-hidden" style={{ backgroundColor: '#0F2444' }}>
