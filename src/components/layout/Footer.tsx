@@ -73,7 +73,7 @@ export default function Footer() {
         <div className="py-8" style={{ borderBottom: '1px solid rgba(255,255,255,0.12)' }}>
           <div className="flex flex-wrap gap-x-8 gap-y-3">
             {[
-              { to: '/about', label: 'About' },
+              { to: '/about', label: 'About us' },
               { to: '/contact', label: 'Contact' },
               { to: '/terms', label: 'Terms of Service' },
               { to: '/privacy', label: 'Privacy Policy' },
