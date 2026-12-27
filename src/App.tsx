@@ -31,6 +31,7 @@ const LoginPage = lazy(() => import("./pages/auth/LoginPage"));
 const RegisterPage = lazy(() => import("./pages/auth/RegisterPage"));
 const ForgotPasswordPage = lazy(() => import("./pages/auth/ForgotPasswordPage"));
 const AboutPage = lazy(() => import("./pages/AboutPage"));
+const Api4AllPage = lazy(() => import("./pages/Api4AllPage"));
 const ContactPage = lazy(() => import("./pages/ContactPage"));
 const TermsPage = lazy(() => import("./pages/TermsPage"));
 const PrivacyPage = lazy(() => import("./pages/PrivacyPage"));
@@ -101,6 +102,7 @@ const App = () => (
 
               {/* ── Static pages ── */}
               <Route path="/about" element={<AboutPage />} />
+              <Route path="/api4all" element={<Api4AllPage />} />
               <Route path="/contact" element={<ContactPage />} />
               <Route path="/terms" element={<TermsPage />} />
               <Route path="/privacy" element={<PrivacyPage />} />
