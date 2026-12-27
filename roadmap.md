@@ -13,3 +13,5 @@
 - [ ] Confirm real delivery times per region (placeholders in use) — waiting on user
 
 - [ ] Security batch 2: committed admin password, simulated card payment marks orders paid, public company data/UK lookups
+- [ ] Connect real Stripe card checkout and confirmed-payment fulfilment
+- [ ] Assess Revolut payment options; no built-in Revolut connector exists
