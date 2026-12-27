@@ -92,3 +92,12 @@ export function applyRegionalPricing<T extends Product>(product: T, countryCode?
 export function regionalCatalogue<T extends Product>(products: T[], countryCode?: string | null): T[] {
   return products.filter((p) => isRegionallyAvailable(p, countryCode)).map((p) => applyRegionalPricing(p, countryCode));
 }
+
+/** Delivery hours for an ordered product: the subject country's regional term for global reports, else the product's own. */
+export function regionalDeliveryHours(slug: string | null | undefined, countryCode: string | null | undefined, fallbackHours: number | null | undefined): number | null {
+  const kind = regionalKind(slug);
+  if (!kind || !countryCode) return fallbackHours ?? null;
+  const z = getZoneTerms(countryCode);
+  if (kind === 'profile') return z.profileSrp === null ? fallbackHours ?? null : z.profileSlaHours;
+  return kind === 'credit' ? z.creditSlaHours : z.ddSlaHours;
+}

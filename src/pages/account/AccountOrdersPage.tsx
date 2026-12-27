@@ -1,4 +1,5 @@
 import { formatDelivery } from '@/lib/delivery';
+import { regionalDeliveryHours } from '@/lib/regionalPricing';
 import React, { useEffect, useState, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
@@ -20,8 +21,8 @@ interface OrderRow {
     id: string;
     fulfillment_status: string | null;
     sla_deadline: string | null;
-    product: { name: string; delivery_sla_hours: number | null } | null;
-    company: { name: string; slug: string | null; reg_no: string | null } | null;
+    product: { name: string; slug: string | null; delivery_sla_hours: number | null } | null;
+    company: { name: string; slug: string | null; reg_no: string | null; country_code: string | null } | null;
   }[];
 }
 
@@ -63,8 +64,8 @@ export default function AccountOrdersPage() {
           id, order_ref, created_at, status, notes, total,
           order_items (
             id, fulfillment_status, sla_deadline,
-            products ( name, delivery_sla_hours ),
-            companies ( name, slug, reg_no )
+            products ( name, slug, delivery_sla_hours ),
+            companies ( name, slug, reg_no, country_code )
           )
         `)
         .eq('user_id', session.user.id)
@@ -136,8 +137,9 @@ export default function AccountOrdersPage() {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Enter a Company name"
-            className="h-9 pl-3 pr-8 rounded-md border text-sm focus:outline-none focus:ring-2 w-56"
+            placeholder="Filter by company or order number"
+            aria-label="Filter by company or order number"
+            className="h-9 pl-3 pr-8 rounded-md border text-sm focus:outline-none focus:ring-2 w-72 max-w-full"
             style={{ borderColor: 'var(--bg-border)', color: 'var(--text-body)' }}
           />
           <Search className="absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none" style={{ color: 'var(--text-muted)' }} />
@@ -219,7 +221,7 @@ export default function AccountOrdersPage() {
                       {product?.name ?? '—'}
                     </td>
                     <td className="px-4 py-3" style={{ color: 'var(--text-muted)' }}>
-                      {formatSla(product?.delivery_sla_hours ?? null)}
+                      {formatSla(regionalDeliveryHours(product?.slug, company?.country_code, product?.delivery_sla_hours))}
                     </td>
                     <td className="px-4 py-3">
                       <span
