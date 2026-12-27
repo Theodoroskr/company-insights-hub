@@ -9,6 +9,7 @@ import { useCurrency } from '../contexts/CurrencyContext';
 import { supabase } from '@/integrations/supabase/client';
 import { getCountryPricing, priceCertificateOrder, formatEur } from '../lib/pricing';
 import { useBilling } from '../lib/billing';
+import { StripeEmbeddedCheckout } from '../components/StripeEmbeddedCheckout';
 
 const CHECKOUT_STEPS = ['Cart', 'Details', 'Payment', 'Confirmation'];
 
@@ -55,12 +56,11 @@ export default function CheckoutPaymentPage() {
   const [details, setDetails] = useState<Record<string, unknown> | null>(null);
   const [isPlacing, setIsPlacing] = useState(false);
   const [cardError, setCardError] = useState('');
+  const [cardOrder, setCardOrder] = useState<{ orderId: string; orderRef: string } | null>(null);
   const billing = useBilling();
   const [method, setMethod] = useState<'card' | 'wallet' | 'invoice'>('card');
   const [po, setPo] = useState('');
 
-  // Simulated card form fields
-  const [card, setCard] = useState({ number: '', expiry: '', cvc: '', name: '' });
 
   useEffect(() => {
     const raw = sessionStorage.getItem('checkout_details');
@@ -84,23 +84,8 @@ export default function CheckoutPaymentPage() {
   const effectiveTotalEur = (details?.effectiveTotal as number) ?? grandTotal;
   const customerEmail = (details?.email as string) ?? '';
 
-  const formatCardNumber = (val: string) =>
-    val.replace(/\D/g, '').slice(0, 16).replace(/(.{4})/g, '$1 ').trim();
-
-  const formatExpiry = (val: string) => {
-    const digits = val.replace(/\D/g, '').slice(0, 4);
-    return digits.length > 2 ? digits.slice(0, 2) + ' / ' + digits.slice(2) : digits;
-  };
-
   const handlePlaceOrder = async () => {
     setCardError('');
-    const rawNumber = card.number.replace(/\s/g, '');
-    if (method === 'card') {
-      if (rawNumber.length < 16) { setCardError('Please enter a valid card number'); return; }
-      if (!card.expiry || card.expiry.length < 4) { setCardError('Please enter a valid expiry date'); return; }
-      if (!card.cvc || card.cvc.length < 3) { setCardError('Please enter a valid CVC'); return; }
-      if (!card.name.trim()) { setCardError('Please enter the cardholder name'); return; }
-    }
     if (method === 'invoice' && billing.account?.po_required && !po.trim()) { setCardError('Please enter your PO reference'); return; }
 
     setIsPlacing(true);
@@ -136,6 +121,7 @@ export default function CheckoutPaymentPage() {
         fx_rate_to_eur: rate,
         guest_email: session ? null : customerEmail,
         guest_details: session ? null : details,
+        bundle_tiers: bundleOrders.map((b) => b.tier),
       };
 
       const orderData = { id: orderId };
@@ -199,28 +185,34 @@ export default function CheckoutPaymentPage() {
       });
       if (orderErr) throw new Error(`Could not create your order: ${orderErr.message}`);
 
-      // Grant credit for purchased bundles (server-side, adds to wallet)
-      for (const b of bundleOrders) {
-        const { error: bundleErr } = await (supabase as any).rpc('purchase_credit_bundle', { _tier: b.tier });
-        if (bundleErr) throw new Error(bundleErr.message);
+      const successData = {
+        orderRef,
+        email: customerEmail,
+        // Slowest item decides the promised delivery time
+        slaHours: Math.max(certificateOrders.length ? 72 : 0, ...items.map((i) => (i.product?.is_instant ? 0 : i.product?.delivery_sla_hours ?? 24))),
+        isInstant: certificateOrders.length === 0 && items.every((i) => i.product?.is_instant),
+        productNames: [...items.map((i) => i.product?.name), ...certificateOrders.flatMap((o) => o.certificates.map((c) => `${c.name} — ${o.companyName}`)), ...bundleOrders.map((b) => `${b.name} credit bundle`)].filter(Boolean),
+        bundles: bundleOrders.map((b) => ({ name: b.name, pay: b.pay, bonus: b.bonus })),
+      };
+
+      if (method === 'card') {
+        // The order stays pending. The signed payment webhook settles it and
+        // grants any credit bundles only after confirmed payment.
+        sessionStorage.setItem('checkout_success', JSON.stringify({ ...successData, paymentPending: true }));
+        setCardOrder({ orderId: orderData.id, orderRef });
+        return;
       }
 
       // Credit / on-account payment is settled server-side before fulfilment starts
-      if (method !== 'card') {
-        const { error: payErr } = method === 'wallet'
-          ? await (supabase as any).rpc('pay_order_with_wallet', { _order_id: orderData.id })
-          : await (supabase as any).rpc('pay_order_on_account', { _order_id: orderData.id, _po: po });
-        if (payErr) {
-          await supabase.from('orders').update({ status: 'cancelled' }).eq('id', orderData.id);
-          throw new Error(payErr.message);
-        }
+      const { error: payErr } = method === 'wallet'
+        ? await (supabase as any).rpc('pay_order_with_wallet', { _order_id: orderData.id })
+        : await (supabase as any).rpc('pay_order_on_account', { _order_id: orderData.id, _po: po });
+      if (payErr) {
+        await supabase.from('orders').update({ status: 'cancelled' }).eq('id', orderData.id);
+        throw new Error(payErr.message);
       }
 
-      // Fulfilment only starts for orders settled server-side (credit/on-account).
-      // Card orders stay pending until a verified payment confirmation arrives.
-      const settled = method !== 'card';
-      if (settled) {
-      // Submit to API4All immediately after order creation
+      // Fulfilment starts only after the server-side credit/on-account settlement.
       try {
         await supabase.functions.invoke('create-api4all-order', {
           body: { order_id: orderData.id },
@@ -255,21 +247,8 @@ export default function CheckoutPaymentPage() {
         console.warn('Screening start failed (will retry):', scrErr);
       }
 
-      }
-
       // Store success info for confirmation page
-      sessionStorage.setItem(
-        'checkout_success',
-        JSON.stringify({
-          orderRef,
-          email: customerEmail,
-          // Slowest item decides the promised delivery time
-          slaHours: Math.max(certificateOrders.length ? 72 : 0, ...items.map((i) => (i.product?.is_instant ? 0 : i.product?.delivery_sla_hours ?? 24))),
-          isInstant: certificateOrders.length === 0 && items.every((i) => i.product?.is_instant),
-          productNames: [...items.map((i) => i.product?.name), ...certificateOrders.flatMap((o) => o.certificates.map((c) => `${c.name} — ${o.companyName}`)), ...bundleOrders.map((b) => `${b.name} credit bundle`)].filter(Boolean),
-          bundles: bundleOrders.map((b) => ({ name: b.name, pay: b.pay, bonus: b.bonus })),
-        })
-      );
+      sessionStorage.setItem('checkout_success', JSON.stringify(successData));
 
       clearCart();
       navigate('/checkout/success');
@@ -329,87 +308,34 @@ export default function CheckoutPaymentPage() {
             )}
             {method === 'wallet' && cardError && <div className="mb-4 text-sm" style={{ color: 'var(--status-dissolved)' }}>{cardError}</div>}
 
-            <div
-              className="rounded-lg border p-5 mb-4"
-              style={{ borderColor: 'var(--bg-border)', backgroundColor: '#fff', display: method === 'card' ? undefined : 'none' }}
-            >
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text-body)' }}>
-                    Cardholder Name
-                  </label>
-                  <input
-                    type="text"
-                    className="w-full border rounded-lg px-3 py-2.5 text-sm outline-none"
-                    style={{ borderColor: 'var(--bg-border)', color: 'var(--text-body)' }}
-                    value={card.name}
-                    onChange={(e) => setCard((c) => ({ ...c, name: e.target.value }))}
-                    placeholder="John Smith"
-                  />
+            {method === 'card' && !cardOrder && (
+              <div className="rounded-lg border p-5 mb-4 bg-card" style={{ borderColor: 'var(--bg-border)' }}>
+                <div className="flex items-start gap-2 text-sm" style={{ color: 'var(--text-body)' }}>
+                  <Lock className="w-4 h-4 mt-0.5 shrink-0" />
+                  <p>Continue to the secure payment form. Card details are handled by the payment provider and never stored by this site.</p>
                 </div>
-                <div>
-                  <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text-body)' }}>
-                    Card Number
-                  </label>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    className="w-full border rounded-lg px-3 py-2.5 text-sm outline-none font-mono tracking-widest"
-                    style={{ borderColor: 'var(--bg-border)', color: 'var(--text-body)' }}
-                    value={card.number}
-                    onChange={(e) => setCard((c) => ({ ...c, number: formatCardNumber(e.target.value) }))}
-                    placeholder="1234 5678 9012 3456"
-                    maxLength={19}
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text-body)' }}>
-                      Expiry Date
-                    </label>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      className="w-full border rounded-lg px-3 py-2.5 text-sm outline-none font-mono"
-                      style={{ borderColor: 'var(--bg-border)', color: 'var(--text-body)' }}
-                      value={card.expiry}
-                      onChange={(e) => setCard((c) => ({ ...c, expiry: formatExpiry(e.target.value) }))}
-                      placeholder="MM / YY"
-                      maxLength={7}
-                    />
+                {cardError && (
+                  <div className="mt-3 text-sm px-3 py-2 rounded" style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--status-dissolved)' }}>
+                    {cardError}
                   </div>
-                  <div>
-                    <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text-body)' }}>
-                      CVC
-                    </label>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      className="w-full border rounded-lg px-3 py-2.5 text-sm outline-none font-mono"
-                      style={{ borderColor: 'var(--bg-border)', color: 'var(--text-body)' }}
-                      value={card.cvc}
-                      onChange={(e) => setCard((c) => ({ ...c, cvc: e.target.value.replace(/\D/g, '').slice(0, 4) }))}
-                      placeholder="•••"
-                      maxLength={4}
-                    />
-                  </div>
-                </div>
+                )}
               </div>
+            )}
 
-              {cardError && (
-                <div
-                  className="mt-3 text-sm px-3 py-2 rounded"
-                  style={{ backgroundColor: '#fef2f2', color: 'var(--status-dissolved)', border: '1px solid #fecaca' }}
-                >
-                  {cardError}
-                </div>
-              )}
-
-              <div className="mt-3 flex items-center gap-2 text-xs" style={{ color: 'var(--text-muted)' }}>
-                <Lock className="w-3.5 h-3.5" />
-                Secured by Stripe 🔒
+            {method === 'card' && cardOrder && (
+              <div className="mb-4">
+                <h3 className="font-semibold text-base mb-1" style={{ color: 'var(--text-heading)' }}>
+                  Complete secure payment
+                </h3>
+                <p className="text-sm mb-4" style={{ color: 'var(--text-muted)' }}>
+                  Order #{cardOrder.orderRef} is pending until payment is confirmed.
+                </p>
+                <StripeEmbeddedCheckout
+                  orderId={cardOrder.orderId}
+                  returnUrl={`${window.location.origin}/checkout/success?session_id={CHECKOUT_SESSION_ID}`}
+                />
               </div>
-            </div>
+            )}
 
             <Link
               to="/checkout/details"
@@ -493,7 +419,7 @@ export default function CheckoutPaymentPage() {
               <button
                 type="button"
                 onClick={handlePlaceOrder}
-                disabled={isPlacing}
+                disabled={isPlacing || !!cardOrder}
                 className="mt-4 w-full py-3 rounded font-semibold text-white text-sm transition-all active:scale-95 disabled:opacity-60"
                 style={{ backgroundColor: 'var(--brand-accent)', borderRadius: '6px' }}
                 onMouseOver={(e) => {
@@ -503,7 +429,7 @@ export default function CheckoutPaymentPage() {
                   e.currentTarget.style.backgroundColor = 'var(--brand-accent)';
                 }}
               >
-                {isPlacing ? 'Processing…' : `Place Order — ${format(effectiveTotalEur)}`}
+                {isPlacing ? 'Processing…' : cardOrder ? 'Complete payment above' : method === 'card' ? `Continue to secure payment — ${format(effectiveTotalEur)}` : `Place Order — ${format(effectiveTotalEur)}`}
               </button>
             </div>
           </div>

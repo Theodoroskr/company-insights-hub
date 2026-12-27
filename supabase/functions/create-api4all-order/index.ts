@@ -78,7 +78,7 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const { order_id } = await req.json();
+    const { order_id, only_pending } = await req.json();
     if (!order_id) {
       return new Response(JSON.stringify({ error: 'order_id is required' }), {
         status: 400,
@@ -114,7 +114,7 @@ Deno.serve(async (req) => {
       });
     }
 
-    const { data: orderItems, error: itemsErr } = await supabase
+    let itemsQuery = supabase
       .from('order_items')
       .select(`
         id, speed, fresh_investigation,
@@ -122,6 +122,10 @@ Deno.serve(async (req) => {
         companies:company_id(icg_code, name)
       `)
       .eq('order_id', order_id);
+    if (only_pending === true) {
+      itemsQuery = itemsQuery.in('fulfillment_status', ['pending', 'failed']);
+    }
+    const { data: orderItems, error: itemsErr } = await itemsQuery;
 
     if (itemsErr) {
       console.error('Failed to fetch order items:', itemsErr);

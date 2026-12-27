@@ -57,6 +57,13 @@
       "when": 1795983952302,
       "tag": "0007_restrict_country_risk_overrides_read",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798382992806,
+      "tag": "0008_card_order_payment_settlement",
+      "breakpoints": true
     }
   ]
 }
