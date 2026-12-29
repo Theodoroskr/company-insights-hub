@@ -10,6 +10,7 @@ interface StripeEmbeddedCheckoutProps {
 
 export function StripeEmbeddedCheckout({ orderId, returnUrl }: StripeEmbeddedCheckoutProps) {
   const [errorMessage, setErrorMessage] = useState('');
+  const [retryAttempt, setRetryAttempt] = useState(0);
   const stripePromise = useMemo(() => {
     try {
       return getStripe();
@@ -40,6 +41,11 @@ export function StripeEmbeddedCheckout({ orderId, returnUrl }: StripeEmbeddedChe
 
   const options = useMemo(() => ({ fetchClientSecret }), [fetchClientSecret]);
 
+  const retry = () => {
+    setErrorMessage('');
+    setRetryAttempt((attempt) => attempt + 1);
+  };
+
   if (!stripePromise) {
     return (
       <div className="rounded-lg border p-5 text-sm" style={{ borderColor: 'var(--bg-border)', color: 'var(--status-dissolved)' }}>
@@ -51,12 +57,22 @@ export function StripeEmbeddedCheckout({ orderId, returnUrl }: StripeEmbeddedChe
   return (
     <div className="rounded-lg border p-3 sm:p-5 bg-card" style={{ borderColor: 'var(--bg-border)' }}>
       <div id="checkout">
-        <EmbeddedCheckoutProvider stripe={stripePromise} options={options}>
+        <EmbeddedCheckoutProvider key={retryAttempt} stripe={stripePromise} options={options}>
           <EmbeddedCheckout />
         </EmbeddedCheckoutProvider>
       </div>
       {errorMessage && (
-        <p className="mt-3 text-sm" style={{ color: 'var(--status-dissolved)' }}>{errorMessage}</p>
+        <div className="mt-3 text-sm">
+          <p style={{ color: 'var(--status-dissolved)' }}>{errorMessage}</p>
+          <button
+            type="button"
+            onClick={retry}
+            className="mt-2 font-medium underline"
+            style={{ color: 'var(--brand-accent)' }}
+          >
+            Try card setup again
+          </button>
+        </div>
       )}
     </div>
   );

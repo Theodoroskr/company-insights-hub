@@ -285,7 +285,7 @@ export default function CheckoutPaymentPage() {
                 ] as [typeof method, string, string, boolean][]).map(([k, label, sub, ok]) => (
                   <label key={k} className={`flex items-center gap-3 border rounded-lg p-3 bg-card ${ok ? 'cursor-pointer' : 'opacity-50'}`}
                     style={{ borderColor: method === k ? 'var(--brand-accent)' : 'var(--bg-border)' }}>
-                    <input type="radio" disabled={!ok} checked={method === k} onChange={() => setMethod(k)} />
+                    <input type="radio" disabled={!ok} checked={method === k} onChange={() => { setMethod(k); setCardError(''); }} />
                     <span className="text-sm"><span className="font-medium" style={{ color: 'var(--text-heading)' }}>{label}</span>
                       <span className="block text-xs" style={{ color: 'var(--text-muted)' }}>{ok ? sub : k === 'wallet' ? `${sub} — not enough credit` : `${sub} — limit reached`}</span></span>
                   </label>
@@ -419,7 +419,7 @@ export default function CheckoutPaymentPage() {
               <button
                 type="button"
                 onClick={handlePlaceOrder}
-                disabled={isPlacing || !!cardOrder}
+                disabled={isPlacing || (method === 'card' && !!cardOrder)}
                 className="mt-4 w-full py-3 rounded font-semibold text-white text-sm transition-all active:scale-95 disabled:opacity-60"
                 style={{ backgroundColor: 'var(--brand-accent)', borderRadius: '6px' }}
                 onMouseOver={(e) => {
@@ -429,7 +429,7 @@ export default function CheckoutPaymentPage() {
                   e.currentTarget.style.backgroundColor = 'var(--brand-accent)';
                 }}
               >
-                {isPlacing ? 'Processing…' : cardOrder ? 'Complete payment above' : method === 'card' ? `Continue to secure payment — ${format(effectiveTotalEur)}` : `Place Order — ${format(effectiveTotalEur)}`}
+                {isPlacing ? 'Processing…' : method === 'card' && cardOrder ? 'Complete payment above' : method === 'card' ? `Continue to secure payment — ${format(effectiveTotalEur)}` : `Place Order — ${format(effectiveTotalEur)}`}
               </button>
             </div>
           </div>
