@@ -611,7 +611,7 @@ export default function CompanyProfilePage() {
                 <div className="flex items-start gap-3 min-w-0">
                   <TrendingUp className="w-5 h-5 mt-0.5 shrink-0" aria-hidden />
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold">Add the {creditUpsell.name} for {company.name}</p>
+                    <p className="text-sm font-semibold">Add the {creditUpsell.name} for this company</p>
                     <p className="text-xs opacity-80">
                       You have the structure. The credit report adds the credit assessment and financial standing of this company.
                     </p>
