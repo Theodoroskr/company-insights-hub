@@ -69,8 +69,38 @@ function paymentLabel(method?: string | null) {
   }
 }
 
-export function downloadInvoicePdf(data: InvoiceData) {
+// The built-in PDF font only prints Western European characters; names in Greek or Cyrillic need Noto Sans.
+const NOTO = 'https://cdn.jsdelivr.net/gh/notofonts/notofonts.github.io@main/fonts/NotoSans/hinted/ttf/NotoSans-';
+const NON_LATIN = /[^\u0000-\u00FF\u20AC\u2014\u2013\u00B7]/;
+
+export function needsUnicodeFont(data: unknown): boolean {
+  return NON_LATIN.test(JSON.stringify(data ?? ''));
+}
+
+async function fontBase64(weight: 'Regular' | 'Bold'): Promise<string> {
+  const res = await fetch(`${NOTO}${weight}.ttf`);
+  if (!res.ok) throw new Error(`font ${res.status}`);
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
+export async function downloadInvoicePdf(data: InvoiceData) {
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  let FONT = 'helvetica';
+  if (needsUnicodeFont(data)) {
+    try {
+      const [regular, bold] = await Promise.all([fontBase64('Regular'), fontBase64('Bold')]);
+      doc.addFileToVFS('NotoSans-Regular.ttf', regular);
+      doc.addFont('NotoSans-Regular.ttf', 'NotoSans', 'normal');
+      doc.addFileToVFS('NotoSans-Bold.ttf', bold);
+      doc.addFont('NotoSans-Bold.ttf', 'NotoSans', 'bold');
+      FONT = 'NotoSans';
+    } catch (e) {
+      console.error('Invoice font unavailable, using the built-in font', e);
+    }
+  }
   const W = doc.internal.pageSize.getWidth();
   const M = 20;
   let y = 24;
@@ -79,11 +109,11 @@ export function downloadInvoicePdf(data: InvoiceData) {
   doc.setFillColor(...NAVY);
   doc.rect(0, 0, W, 30, 'F');
   drawWordmark(doc, M, 14);
-  doc.setFont('helvetica', 'normal');
+  doc.setFont(FONT, 'normal');
   doc.setFontSize(9);
   doc.setTextColor(255, 255, 255);
   doc.text('Company intelligence, worldwide.', M, 21);
-  doc.setFont('helvetica', 'bold');
+  doc.setFont(FONT, 'bold');
   doc.setFontSize(18);
   doc.text('INVOICE', W - M, 19, { align: 'right' });
 
@@ -93,7 +123,7 @@ export function downloadInvoicePdf(data: InvoiceData) {
   // Meta block (right-aligned under the header)
   let metaY = 44;
   doc.setFontSize(9);
-  doc.setFont('helvetica', 'normal');
+  doc.setFont(FONT, 'normal');
   const meta: [string, string][] = [
     ['Invoice number: ', data.orderRef || '—'],
     ['Invoice date: ', data.date],
@@ -112,13 +142,13 @@ export function downloadInvoicePdf(data: InvoiceData) {
   // Seller / buyer blocks (start below the meta block)
   y = Math.max(metaY + 4, 44);
   doc.setTextColor(...NAVY);
-  doc.setFont('helvetica', 'bold');
+  doc.setFont(FONT, 'bold');
   doc.setFontSize(8);
   doc.text('FROM', M, y);
   doc.text('BILL TO', M + 85, y);
   y += 5;
   doc.setFontSize(10);
-  doc.setFont('helvetica', 'normal');
+  doc.setFont(FONT, 'normal');
   doc.setTextColor(40, 48, 62);
   doc.text(SELLER_NAME, M, y);
   const b = data.buyer;
@@ -155,7 +185,7 @@ export function downloadInvoicePdf(data: InvoiceData) {
   doc.setFillColor(...NAVY);
   doc.rect(M, y - 6, W - 2 * M, 8, 'F');
   doc.setTextColor(255, 255, 255);
-  doc.setFont('helvetica', 'bold');
+  doc.setFont(FONT, 'bold');
   doc.setFontSize(8);
   doc.text('DESCRIPTION', cols.desc + 1, y);
   doc.text('QTY', cols.qty, y);
@@ -164,7 +194,7 @@ export function downloadInvoicePdf(data: InvoiceData) {
   doc.text('AMOUNT', cols.amount, y, { align: 'right' });
   y += 8;
 
-  doc.setFont('helvetica', 'normal');
+  doc.setFont(FONT, 'normal');
   doc.setTextColor(40, 48, 62);
   doc.setFontSize(9);
   const rows: { label: string; net: number; vat: number }[] = [];
@@ -201,7 +231,7 @@ export function downloadInvoicePdf(data: InvoiceData) {
     ['Total', fmt(data.total), true],
   ];
   for (const [label, value, bold] of totals) {
-    if (bold) doc.setFont('helvetica', 'bold'); else doc.setFont('helvetica', 'normal');
+    if (bold) doc.setFont(FONT, 'bold'); else doc.setFont(FONT, 'normal');
     doc.setTextColor(bold ? 16 : 60, bold ? 34 : 68, bold ? 60 : 82);
     doc.text(label, W - M - 40, y, { align: 'left' });
     doc.text(value, W - M, y, { align: 'right' });
@@ -209,7 +239,7 @@ export function downloadInvoicePdf(data: InvoiceData) {
   }
 
   // Footer
-  doc.setFont('helvetica', 'normal');
+  doc.setFont(FONT, 'normal');
   doc.setFontSize(8);
   doc.setTextColor(...MUTED);
   doc.text(

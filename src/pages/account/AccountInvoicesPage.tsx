@@ -150,7 +150,7 @@ export default function AccountInvoicesPage() {
     if (!order) return;
     setBusyId(row.item_id);
     try {
-      downloadInvoicePdf({
+      await downloadInvoicePdf({
         brandName: tenant?.brand_name ?? 'Infocredit Group',
         orderRef: order.order_ref ?? order.id,
         date: order.created_at ? new Date(order.created_at).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—',

@@ -1,4 +1,5 @@
-import { PDFDocument, StandardFonts, rgb, type PDFPage, type PDFFont } from 'https://esm.sh/pdf-lib@1.17.1';
+import { PDFDocument, rgb, type PDFPage, type PDFFont } from 'https://esm.sh/pdf-lib@1.17.1';
+import { embedReportFonts } from './fonts.ts';
 
 import { isFormerOfficer, reportNames } from '../_shared/report-people.ts';
 
@@ -10,7 +11,9 @@ const MUTED = rgb(0.42, 0.46, 0.52);
 const ZEBRA = rgb(0.96, 0.97, 0.98);
 const W = 595.28, H = 841.89, M = 48;
 
-const clean = (v: unknown) => String(v ?? '').normalize('NFKD').replace(/[^\x20-\x7E]/g, '').trim();
+// Keeps every script as supplied; characters a font cannot print are dropped when the text is drawn.
+const clean = (v: unknown) => String(v ?? '').replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim();
+const asciiOnly = (v: unknown) => !/[^\x20-\x7E\xA0-\xFF]/.test(clean(v));
 const arr = (v: unknown): Any[] => (Array.isArray(v) ? v : v && typeof v === 'object' ? [v] : []);
 const has = (v: unknown) => clean(v) !== '';
 
@@ -50,7 +53,7 @@ export function flatten(v: unknown, prefix = ''): [string, string][] {
   return s ? [[prefix || 'Value', s]] : [];
 }
 
-export function buildSections(raw: Any): Section[] {
+export function buildSections(raw: Any, canPrint: (v: unknown) => boolean = asciiOnly): Section[] {
   const c = unwrapCompany(raw);
   const g = arr(c.GeneralInfo)[0] ?? {};
   const out: Section[] = [];
@@ -62,9 +65,8 @@ export function buildSections(raw: Any): Section[] {
   const dates = arr(g.CompanyDates).filter((d) => has(d?.Date));
   const regDate = dates.find((d) => /registration/i.test(d.Description))?.Date;
   const { latinName, tradeName } = reportNames({ Company: [c] });
-  // Standard PDF fonts cannot print non-Latin scripts: show the Latin name when the registered one would be cut.
-  const original = String(g.Name ?? '').replace(/\s+/g, ' ').trim();
-  const printable = clean(g.Name).length >= original.length * 0.9;
+  // Show the Latin name instead when the registered one cannot be printed with the available fonts.
+  const printable = canPrint(g.Name);
   const overview = kv([
     ['Company name', printable || !latinName ? g.Name : latinName],
     ['Name in Latin characters', printable ? latinName : ''],
@@ -128,7 +130,7 @@ export function buildSections(raw: Any): Section[] {
   return out;
 }
 
-function wrap(text: string, font: PDFFont, size: number, max: number): string[] {
+function wrapText(text: string, font: PDFFont, size: number, max: number): string[] {
   const lines: string[] = [];
   let line = '';
   for (const word of text.split(/\s+/).filter(Boolean)) {
@@ -147,10 +149,10 @@ function wrap(text: string, font: PDFFont, size: number, max: number): string[] 
 
 export async function renderStructuredReport(raw: Any, productName: string, orderMeta: string): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
-  const font = await doc.embedFont(StandardFonts.Helvetica);
-  const bold = await doc.embedFont(StandardFonts.HelveticaBold);
-  const sections = buildSections(raw);
+  const { font, bold, fit, canPrint } = await embedReportFonts(doc);
+  const sections = buildSections(raw, canPrint);
   const width = W - M * 2;
+  const wrap = (text: string, f: PDFFont, size: number, max: number) => wrapText(fit(text), f, size, max);
   let page: PDFPage; let y = 0;
 
   const newPage = () => {
@@ -159,7 +161,7 @@ export async function renderStructuredReport(raw: Any, productName: string, orde
     page.drawRectangle({ x: M, y: H - 32, width: 3, height: 3, color: CYAN });
     page.drawRectangle({ x: M + 0.5, y: H - 40, width: 2, height: 6.5, color: CYAN });
     page.drawText('world', { x: M + 7 + font.widthOfTextAtSize('nfocredit', 12), y: H - 40, size: 12, font: bold, color: CYAN });
-    const pn = clean(productName);
+    const pn = fit(productName);
     page.drawText(pn, { x: W - M - font.widthOfTextAtSize(pn, 8.5), y: H - 38, size: 8.5, font, color: MUTED });
     page.drawLine({ start: { x: M, y: H - 50 }, end: { x: W - M, y: H - 50 }, thickness: 0.5, color: rgb(0.85, 0.87, 0.9) });
     y = H - 78;
@@ -173,7 +175,7 @@ export async function renderStructuredReport(raw: Any, productName: string, orde
   for (const s of sections) {
     ensure(60);
     page!.drawRectangle({ x: M, y: y - 6, width, height: 22, color: NAVY });
-    page!.drawText(s.title.toUpperCase(), { x: M + 10, y: y + 1, size: 9.5, font: bold, color: rgb(1, 1, 1) });
+    page!.drawText(fit(s.title.toUpperCase()), { x: M + 10, y: y + 1, size: 9.5, font: bold, color: rgb(1, 1, 1) });
     y -= 30;
     if (s.kv) {
       const lw = width * 0.32, vw = width - lw - 20;
@@ -191,7 +193,7 @@ export async function renderStructuredReport(raw: Any, productName: string, orde
       const cols = s.table.widths.map((w) => w * width);
       const drawHead = () => {
         let x = M;
-        s.table!.head.forEach((h, i) => { page!.drawText(h.toUpperCase(), { x: x + 6, y, size: 7.5, font: bold, color: MUTED }); x += cols[i]; });
+        s.table!.head.forEach((h, i) => { page!.drawText(fit(h.toUpperCase()), { x: x + 6, y, size: 7.5, font: bold, color: MUTED }); x += cols[i]; });
         y -= 6;
         page!.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 0.6, color: NAVY });
         y -= 13;
@@ -215,7 +217,7 @@ export async function renderStructuredReport(raw: Any, productName: string, orde
   }
 
   const pages = doc.getPages();
-  const meta = clean(orderMeta);
+  const meta = fit(orderMeta);
   pages.forEach((p, i) => {
     const label = `Page ${i + 1} of ${pages.length}`;
     p.drawText(meta, { x: M, y: 30, size: 7.5, font, color: MUTED });

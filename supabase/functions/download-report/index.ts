@@ -1,6 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { renderStructuredReport } from './reportLayout.ts';
 import { reportNames } from '../_shared/report-people.ts';
+import { embedReportFonts } from './fonts.ts';
 import { PDFDocument, StandardFonts, rgb, type PDFPage, type PDFFont } from 'https://esm.sh/pdf-lib@1.17.1';
 
 const corsHeaders = {
@@ -23,30 +24,6 @@ function buildReportDisclaimerBody(brandName?: string | null): string {
 }
 
 type CoverDetails = { companyName: string; latinName?: string | null; productName: string; registrationNumber: string | null; meta: string };
-
-// The built-in PDF fonts only cover Western European characters.
-const winAnsi = (s: string) => String(s ?? '').replace(/[^\x20-\x7E\xA0-\xFF]/g, '').replace(/\s+/g, ' ').trim();
-
-// A font that also prints Greek and Cyrillic, used for the company name on the cover.
-const UNICODE_BOLD_URL = 'https://cdn.jsdelivr.net/gh/notofonts/notofonts.github.io@main/fonts/NotoSans/hinted/ttf/NotoSans-Bold.ttf';
-let unicodeBoldBytes: Uint8Array | null = null;
-async function embedUnicodeBold(doc: PDFDocument): Promise<PDFFont | null> {
-  try {
-    if (!unicodeBoldBytes) {
-      const res = await fetch(UNICODE_BOLD_URL, { signal: AbortSignal.timeout(5000) });
-      if (!res.ok) throw new Error(`font ${res.status}`);
-      unicodeBoldBytes = new Uint8Array(await res.arrayBuffer());
-    }
-    // deno-lint-ignore no-explicit-any
-    const mod: any = await import('https://esm.sh/@pdf-lib/fontkit@1.1.1');
-    const fontkit = mod.default ?? mod;
-    doc.registerFontkit(fontkit);
-    return await doc.embedFont(unicodeBoldBytes, { subset: true });
-  } catch (e) {
-    console.error('[download-report] cover font unavailable, using Latin name', e instanceof Error ? e.message : 'unknown');
-    return null;
-  }
-}
 
 function sanitizeFilename(input: string): string {
   const cleaned = input
@@ -77,8 +54,7 @@ async function brandReportPdf(
 ): Promise<Uint8Array> {
   const existing = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
   const doc = await PDFDocument.create();
-  const font = await doc.embedFont(StandardFonts.Helvetica);
-  const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const { font, bold, fit, canPrint } = await embedReportFonts(doc);
 
   const cover = doc.addPage([595.28, 841.89]);
   const coverWidth = cover.getWidth();
@@ -108,22 +84,13 @@ async function brandReportPdf(
     return lines;
   };
 
-  // Company name: as registered when it can be printed, otherwise in Latin characters.
+  // Company name as registered when it can be printed, otherwise in Latin characters.
   const registeredName = String(details.companyName ?? '').replace(/\s+/g, ' ').trim();
-  const latinName = winAnsi(details.latinName ?? '');
-  let titleFont = bold;
-  let title = registeredName;
-  let subtitle = '';
-  if (winAnsi(registeredName) !== registeredName) {
-    const uni = await embedUnicodeBold(doc);
-    const set = uni ? new Set(uni.getCharacterSet()) : null;
-    if (uni && set && [...registeredName].every((ch) => set.has(ch.codePointAt(0)!))) {
-      titleFont = uni;
-      subtitle = latinName;
-    } else {
-      title = latinName || winAnsi(registeredName) || 'Company report';
-    }
-  }
+  const latinName = fit(details.latinName ?? '');
+  const titleFont = bold;
+  const printable = canPrint(registeredName);
+  const title = printable ? registeredName : (latinName || fit(registeredName) || 'Company report');
+  const subtitle = printable && latinName && latinName.toUpperCase() !== registeredName.toUpperCase() ? latinName : '';
   const titleSize = title.length > 60 ? 20 : 28;
   let coverY = coverHeight - 260;
   for (const line of wrapCover(title, titleSize, coverWidth - 112, titleFont)) {
@@ -138,8 +105,8 @@ async function brandReportPdf(
     }
   }
   coverY -= 10;
-  details = { ...details, productName: winAnsi(details.productName), registrationNumber: details.registrationNumber ? winAnsi(details.registrationNumber) : null, meta: winAnsi(details.meta) };
-  disclaimer = disclaimer.split('\n').map(winAnsi).join('\n');
+  details = { ...details, productName: fit(details.productName), registrationNumber: details.registrationNumber ? fit(details.registrationNumber) : null, meta: fit(details.meta) };
+  disclaimer = disclaimer.split('\n').map(fit).join('\n');
   cover.drawText(details.productName, { x: 56, y: coverY, size: 15, font, color: rgb(0.25, 0.3, 0.38) });
   coverY -= 30;
   if (details.registrationNumber) {
