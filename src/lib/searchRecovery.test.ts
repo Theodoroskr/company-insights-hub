@@ -63,6 +63,6 @@ describe('registry search recovery', () => {
     for (const method of ['from', 'select', 'eq', 'or', 'order', 'limit']) builder[method] = vi.fn(() => builder);
     savedCompaniesQuery(builder, 'cy', 'softbot');
     expect(builder.eq.mock.calls).toEqual([['country_code', 'CY']]);
-    expect(builder.or).toHaveBeenCalledWith('name.ilike.%softbot%,reg_no.ilike.%softbot%');
+    expect(builder.or).toHaveBeenCalledWith('name.ilike.%softbot%,reg_no.ilike.%softbot%,raw_source_json->>name_latin.ilike.%softbot%');
   });
 });
