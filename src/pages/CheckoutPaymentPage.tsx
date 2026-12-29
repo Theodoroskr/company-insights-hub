@@ -213,13 +213,15 @@ export default function CheckoutPaymentPage() {
       }
 
       // Fulfilment starts only after the server-side credit/on-account settlement.
+      // The payment step has already recorded a sending task, so if this first attempt
+      // fails the background check retries it — the customer is not blocked.
       try {
-        await supabase.functions.invoke('create-api4all-order', {
+        const { error: submitErr } = await supabase.functions.invoke('create-api4all-order', {
           body: { order_id: orderData.id },
         });
+        if (submitErr) console.warn('Supplier submission not confirmed yet; it will be retried automatically:', submitErr.message);
       } catch (fulfillmentErr) {
-        // Non-blocking — order is already saved, fulfillment will retry via cron
-        console.warn('API4All submission failed (will retry):', fulfillmentErr);
+        console.warn('Supplier submission not confirmed yet; it will be retried automatically:', fulfillmentErr);
       }
 
       // Instant fulfillment for UK Company Report items (no Stripe/API4All needed)

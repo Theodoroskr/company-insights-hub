@@ -64,6 +64,13 @@
       "when": 1798382992806,
       "tag": "0008_card_order_payment_settlement",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798550650525,
+      "tag": "0009_order_submission_retry_tasks",
+      "breakpoints": true
     }
   ]
 }

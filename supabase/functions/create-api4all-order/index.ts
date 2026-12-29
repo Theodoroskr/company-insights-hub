@@ -1,5 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { authorizeOrder } from '../_shared/order-auth.ts';
+import { classifySupplierResponse, nextAttemptAt } from '../_shared/submit-retry.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -72,290 +73,284 @@ async function getApi4AllToken(
   return accessToken;
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const SENDABLE = ['paid', 'processing', 'partial', 'completed', 'fulfilled'];
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+const ymd = (d: Date) =>
+  `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}`;
+
+type Linked = { orderId: string; itemCode: string; sla: string | null };
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
   }
 
   try {
-    const { order_id, only_pending } = await req.json();
-    if (!order_id) {
-      return new Response(JSON.stringify({ error: 'order_id is required' }), {
-        status: 400,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
-    }
+    const body = await req.json().catch(() => ({}));
+    const order_id = typeof body?.order_id === 'string' && UUID.test(body.order_id) ? body.order_id : null;
+    const force = body?.force === true;
+    if (!order_id) return json({ error: 'order_id is required' }, 400);
 
-    // Use service role to read all data
     const supabase = createClient(
       Deno.env.get('SUPABASE_URL')!,
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
     );
 
-    // Fetch order + items + products + companies
     const { data: order, error: orderErr } = await supabase
       .from('orders')
-      .select('id, order_ref, status')
+      .select('id, order_ref, status, created_at')
       .eq('id', order_id)
       .single();
-
-    if (orderErr || !order) {
-      return new Response(JSON.stringify({ error: 'Order not found' }), {
-        status: 404,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
-    }
+    if (orderErr || !order) return json({ error: 'Order not found' }, 404);
 
     const auth = await authorizeOrder(req, supabase, order.id, { requirePaid: true });
-    if (!auth.ok) {
-      return new Response(JSON.stringify({ error: auth.error }), {
-        status: auth.status,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
-    }
+    if (!auth.ok) return json({ error: auth.error }, auth.status);
+    // Nothing is ever sent to the supplier for an unpaid order, whoever asks.
+    if (!SENDABLE.includes(order.status ?? '')) return json({ error: 'Order is not paid' }, 402);
+    if (force && !auth.service && !auth.staff) return json({ error: 'Forbidden' }, 403);
 
-    let itemsQuery = supabase
-      .from('order_items')
-      .select(`
-        id, speed, fresh_investigation,
-        products:product_id(api4all_product_code, type),
-        companies:company_id(icg_code, name)
-      `)
-      .eq('order_id', order_id);
-    if (only_pending === true) {
-      itemsQuery = itemsQuery.in('fulfillment_status', ['pending', 'failed']);
-    }
-    const { data: orderItems, error: itemsErr } = await itemsQuery;
-
-    if (itemsErr) {
-      console.error('Failed to fetch order items:', itemsErr);
-      return new Response(JSON.stringify({ error: 'Failed to fetch order items', details: itemsErr.message }), {
-        status: 500,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
-    }
-
-    if (!orderItems?.length) {
-      // Nothing to submit (e.g. UK-only order, manual services, or items inserted later)
-      return new Response(
-        JSON.stringify({ success: true, message: 'No order items to submit', submitted: 0 }),
-        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
-    }
-
-    let token = await getApi4AllToken(supabase);
-
-    // Build API4All order payload
-    const api4allItems = orderItems
-      .filter((item) => {
-        const product = item.products as unknown as { api4all_product_code?: string | null } | null;
-        return product?.api4all_product_code;
-      })
-      .map((item) => {
-        const product = item.products as unknown as { api4all_product_code: string; type: string };
-        const company = item.companies as unknown as { icg_code: string; name: string };
-        return {
-          code: company.icg_code,
-          reference: item.id,
-          language: 'EN',
-          product: product.api4all_product_code,
-          format: 'JSON',
-          speed: (item.speed as string) === 'Urgent' ? 'Urgent' : 'Normal',
-          freshinvestigation: item.fresh_investigation ? 1 : 0,
-          comments: '',
-        };
-      });
-
-    if (!api4allItems.length) {
-      // No API4All products in this order (e.g. manual services)
-      return new Response(
-        JSON.stringify({ success: true, message: 'No API4All items to submit', submitted: 0 }),
-        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
-    }
-
-    const orderPayload = {
-      reference: order.order_ref,
-      items: api4allItems,
-    };
-
-    // Helper: check if API4ALL silently created our order despite a previous timeout.
-    // Returns the matched API4ALL order object if found, otherwise null.
-    const findExistingApi4AllOrder = async () => {
-      try {
-        const today = new Date();
-        const yyyymmdd = `${today.getUTCFullYear()}${String(today.getUTCMonth() + 1).padStart(2, '0')}${String(today.getUTCDate()).padStart(2, '0')}`;
-        const listRes = await fetch(`${API4ALL_BASE}/orders/period/${yyyymmdd}-${yyyymmdd}`, {
-          headers: { 'Authorization': `Bearer ${token}` },
-        });
-        if (!listRes.ok) return null;
-        const listJson = await listRes.json().catch(() => null);
-        const orders: Array<{ id: string | number; reference: string; details?: Array<{ id: string | number; reference: string; sla_deadline?: string | null }> }> =
-          listJson?.orders ?? [];
-        return orders.find((o) => o.reference === order.order_ref) ?? null;
-      } catch (e) {
-        console.error('findExistingApi4AllOrder failed:', e);
-        return null;
+    // Staff "Send to supplier now": (re)open the sending task for every unsent line.
+    if (force) {
+      const { data: unsent } = await supabase
+        .from('order_items')
+        .select('id, fulfillment_status, products:product_id(api4all_product_code), companies:company_id(icg_code)')
+        .eq('order_id', order.id)
+        .is('api4all_order_id', null)
+        .in('fulfillment_status', ['pending', 'failed']);
+      const eligible = (unsent ?? []).filter((it: any) =>
+        it.products?.api4all_product_code && !String(it.companies?.icg_code ?? '').startsWith('INV:'));
+      if (!eligible.length) return json({ success: true, submitted: 0, message: 'No unsent supplier items on this order' });
+      const ids = eligible.map((it: any) => it.id);
+      const { data: tasks } = await supabase
+        .from('fulfillment_tasks').select('id, order_item_id, status, last_attempt_at')
+        .eq('type', 'submit_order').in('order_item_id', ids);
+      const nowIso = new Date().toISOString();
+      for (const it of eligible as any[]) {
+        const task = (tasks ?? []).find((t: any) => t.order_item_id === it.id);
+        const running = task?.status === 'pending' && task.last_attempt_at &&
+          Date.now() - new Date(task.last_attempt_at).getTime() < 2 * 60 * 1000;
+        if (running) continue; // an attempt is in flight — never start a second one
+        const fresh = { status: 'pending', attempts: 0, last_attempt_at: null, last_error: null, next_attempt_at: nowIso, created_at: nowIso };
+        if (task) await supabase.from('fulfillment_tasks').update(fresh).eq('id', task.id);
+        else await supabase.from('fulfillment_tasks').insert({ order_item_id: it.id, type: 'submit_order', ...fresh });
+        if (it.fulfillment_status === 'failed') {
+          await supabase.from('order_items').update({ fulfillment_status: 'pending' }).eq('id', it.id);
+        }
       }
-    };
+      await supabase.from('audit_logs').insert({
+        user_id: auth.userId, action: 'supplier_submit_requested', entity_type: 'order', entity_id: order.id,
+        payload: { order_ref: order.order_ref, items: ids },
+      });
+    }
 
-    // Submit with retry-with-backoff (3 attempts: 0s / 5s / 15s).
-    // Between retries, reconcile against API4ALL's orders list to avoid duplicates
-    // (their server occasionally times out via PHP fatal but still creates the order).
-    const delays = [0, 5000, 15000];
-    let api4allOrder: any = null;
-    let lastError: { status: number; body: string; reason: string } | null = null;
+    // Claim the lines that are due. A line is claimed by one run at a time, so two
+    // callers (browser, payment webhook, background check) can never both order it.
+    const { data: claimedRows, error: claimErr } = await supabase.rpc('claim_order_submission', { _order_id: order.id });
+    if (claimErr) {
+      console.error('claim_order_submission failed:', claimErr);
+      return json({ error: 'Could not start supplier submission' }, 500);
+    }
+    const claimed = (claimedRows ?? []) as Array<{ item_id: string; attempt_no: number; first_at: string }>;
+    if (!claimed.length) return json({ success: true, submitted: 0, message: 'Nothing due to send' });
+    const claimedIds = claimed.map((c) => c.item_id);
+    const mustCheckFirst = force || claimed.some((c) => c.attempt_no > 1);
 
-    for (let attempt = 0; attempt < delays.length; attempt++) {
-      if (delays[attempt] > 0) {
-        await new Promise((r) => setTimeout(r, delays[attempt]));
-        const existing = await findExistingApi4AllOrder();
-        if (existing) {
-          console.log(`Found silently-created API4ALL order on retry ${attempt}:`, existing.id);
-          api4allOrder = {
-            id: existing.id,
-            items: (existing.details ?? []).map((d) => ({
-              id: d.id,
-              reference: d.reference,
-              status: 'Received',
-              sla_deadline: d.sla_deadline ?? null,
-            })),
-          };
+    const { data: orderItems, error: itemsErr } = await supabase
+      .from('order_items')
+      .select('id, speed, fresh_investigation, products:product_id(api4all_product_code, type), companies:company_id(icg_code, name)')
+      .in('id', claimedIds);
+
+    const linked = new Map<string, Linked>();
+    let failure: { reason: string; message: string } | null = null;
+
+    if (itemsErr || !orderItems?.length) {
+      failure = { reason: 'internal', message: `Could not load order lines: ${itemsErr?.message ?? 'none found'}` };
+    } else try {
+      let token = await getApi4AllToken(supabase);
+
+      // Look at the supplier for an order carrying our order number (order day → today),
+      // so a retry links it instead of ordering twice. Returns false when the check itself failed.
+      const linkExisting = async (): Promise<boolean> => {
+        const period = `${ymd(new Date(order.created_at ?? Date.now()))}-${ymd(new Date())}`;
+        for (let i = 0; i < 2; i++) {
+          try {
+            const res = await fetch(`${API4ALL_BASE}/orders/period/${period}`, { headers: { Authorization: `Bearer ${token}` } });
+            const raw = await res.text();
+            if (res.status === 401 || /unauthor[iz]?ed|token expired/i.test(raw)) {
+              token = await getApi4AllToken(supabase, true);
+              continue;
+            }
+            if (!res.ok) return false;
+            const list = JSON.parse(raw);
+            const orders: any[] = Array.isArray(list?.orders) ? list.orders : [];
+            for (const o of orders.filter((x) => x?.reference === order.order_ref)) {
+              for (const d of (Array.isArray(o.details) ? o.details : [])) {
+                if (claimedIds.includes(d?.reference) && !linked.has(d.reference)) {
+                  linked.set(d.reference, { orderId: String(o.id), itemCode: String(d.id), sla: d.sla_deadline ?? null });
+                  console.log(`Linked existing API4ALL order ${o.id} to item ${d.reference}`);
+                }
+              }
+            }
+            return true;
+          } catch (e) {
+            console.error('supplier order lookup failed:', e);
+            return false;
+          }
+        }
+        return false;
+      };
+
+      const remaining = () => orderItems.filter((it) => !linked.has(it.id));
+      const checked = await linkExisting();
+      if (!checked && mustCheckFirst) {
+        failure = { reason: 'check_failed', message: 'Could not check the supplier for an existing order, so nothing was sent to avoid a duplicate' };
+      }
+
+      const delays = [0, 5000, 15000];
+      for (let attempt = 0; !failure && remaining().length > 0 && attempt < delays.length; attempt++) {
+        if (delays[attempt] > 0) {
+          await new Promise((r) => setTimeout(r, delays[attempt]));
+          // The supplier sometimes times out but still creates the order.
+          await linkExisting();
+          if (!remaining().length) break;
+        }
+        const payload = {
+          reference: order.order_ref,
+          items: remaining().map((item) => {
+            const product = item.products as unknown as { api4all_product_code: string };
+            const company = item.companies as unknown as { icg_code: string };
+            return {
+              code: company.icg_code,
+              reference: item.id,
+              language: 'EN',
+              product: product.api4all_product_code,
+              format: 'JSON',
+              speed: (item.speed as string) === 'Urgent' ? 'Urgent' : 'Normal',
+              freshinvestigation: item.fresh_investigation ? 1 : 0,
+              comments: '',
+            };
+          }),
+        };
+        console.log(`API4ALL submit attempt ${attempt + 1}/${delays.length} for ${order.order_ref}`);
+        let result;
+        try {
+          const res = await fetch(`${API4ALL_BASE}/orders/create/`, {
+            method: 'POST',
+            headers: {
+              'Authorization': `Bearer ${token}`,
+              'Content-Type': 'application/json',
+              'Cache-Control': 'no-cache, no-store, must-revalidate',
+              'Expires': '0',
+            },
+            body: JSON.stringify(payload),
+          });
+          result = classifySupplierResponse(res.status, await res.text());
+        } catch (e) {
+          result = { ok: false as const, reason: 'http_error' as const, message: `Supplier unreachable: ${e instanceof Error ? e.message : e}`, retryNow: true };
+        }
+        if (result.ok) {
+          for (const it of result.order.items) {
+            if (claimedIds.includes(it.reference)) {
+              linked.set(it.reference, { orderId: String(result.order.id), itemCode: String(it.id), sla: it.sla_deadline ?? null });
+            }
+          }
+          console.log(`API4ALL order ${result.order.id} created for ${order.order_ref}`);
+          if (remaining().length) failure = { reason: 'partial', message: 'Supplier accepted the order but did not return this line' };
           break;
         }
-      }
-
-      console.log(`API4ALL submit attempt ${attempt + 1}/${delays.length} for ${order.order_ref}`);
-      const api4allRes = await fetch(`${API4ALL_BASE}/orders/create/`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json',
-          'Cache-Control': 'no-cache, no-store, must-revalidate',
-          'Expires': '0',
-        },
-        body: JSON.stringify(orderPayload),
-      });
-
-      const rawBody = await api4allRes.text();
-
-      // API4ALL sometimes returns HTTP 200 with {"message":"Unauthorized or token expired"}.
-      // Detect both that and a real 401, then force-refresh the cached token before retrying.
-      const isAuthFailure =
-        api4allRes.status === 401 ||
-        /unauthor[iz]?ed|token expired/i.test(rawBody);
-
-      if (isAuthFailure) {
-        console.warn(`API4ALL auth failure on attempt ${attempt + 1}, refreshing token`);
-        lastError = { status: api4allRes.status, body: rawBody.slice(0, 1000), reason: 'auth_failure' };
-        token = await getApi4AllToken(supabase, true); // force refresh
-        continue;
-      }
-
-      if (!api4allRes.ok) {
-        lastError = { status: api4allRes.status, body: rawBody.slice(0, 1000), reason: 'http_error' };
-        console.error(`API4ALL HTTP ${api4allRes.status} on attempt ${attempt + 1}:`, rawBody.slice(0, 300));
-        continue;
-      }
-
-      try {
-        const parsed = JSON.parse(rawBody);
-        if (!parsed?.id && !parsed?.items) {
-          // 200 OK but no order — treat as failure and retry
-          lastError = { status: api4allRes.status, body: rawBody.slice(0, 1000), reason: 'invalid_response' };
-          console.error(`API4ALL JSON without order id on attempt ${attempt + 1}:`, rawBody.slice(0, 300));
-          continue;
+        console.error(`API4ALL attempt ${attempt + 1} for ${order.order_ref}: ${result.reason} — ${result.message}`);
+        if (result.reason === 'auth_failure') token = await getApi4AllToken(supabase, true);
+        if (!result.retryNow || attempt === delays.length - 1) {
+          failure = { reason: result.reason, message: result.message };
         }
-        api4allOrder = parsed;
-        break; // success
-      } catch {
-        lastError = { status: api4allRes.status, body: rawBody.slice(0, 1000), reason: 'non_json_response' };
-        console.error(`API4ALL non-JSON body on attempt ${attempt + 1}:`, rawBody.slice(0, 300));
       }
+      // Last look in case the final attempt was created silently upstream.
+      if (failure && remaining().length && !['rejected', 'in_progress', 'check_failed'].includes(failure.reason)) await linkExisting();
+    } catch (e) {
+      console.error('supplier submission error:', e);
+      failure = { reason: 'internal', message: e instanceof Error ? e.message : 'Unexpected error' };
     }
 
-    if (!api4allOrder) {
-      // All retries exhausted — final reconciliation pass in case the last attempt
-      // also silently succeeded upstream.
-      const existing = await findExistingApi4AllOrder();
-      if (existing) {
-        console.log('Found silently-created API4ALL order after final retry:', existing.id);
-        api4allOrder = {
-          id: existing.id,
-          items: (existing.details ?? []).map((d) => ({
-            id: d.id,
-            reference: d.reference,
-            status: 'Received',
-            sla_deadline: d.sla_deadline ?? null,
-          })),
-        };
-      } else {
-        return new Response(
-          JSON.stringify({
-            error: 'Provider temporarily unavailable. Please try again in a few minutes — your payment is safe and no duplicate order will be created.',
-            details: lastError?.body ?? null,
-            reason: lastError?.reason ?? 'unknown',
-          }),
-          { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-        );
-      }
-    }
-    console.log('API4All order created:', JSON.stringify(api4allOrder));
+    // Record what happened to every claimed line.
+    const now = new Date();
+    const sent = claimed.filter((c) => linked.has(c.item_id));
+    const unsent = claimed.filter((c) => !linked.has(c.item_id));
+    const reason = failure?.reason ?? 'unknown';
+    const message = (failure?.message ?? 'Supplier did not confirm the order').slice(0, 500);
 
-    // Map returned item codes back to our order_item ids
-    const returnedItems: Array<{ id: number; reference: string; status: string; sla_deadline: string | null }> =
-      api4allOrder.items ?? [];
-
-    // Update each order_item with the API4All ids
-    await Promise.all(
-      returnedItems.map(async (apiItem) => {
-        const ourItemId = apiItem.reference;
-        await supabase
-          .from('order_items')
-          .update({
-            api4all_order_id: String(api4allOrder.id ?? ''),
-            api4all_item_code: String(apiItem.id),
-            fulfillment_status: 'submitted',
-            sla_deadline: apiItem.sla_deadline ?? null,
-          })
-          .eq('id', ourItemId);
-
-        // Create fulfillment task for polling
-        await supabase.from('fulfillment_tasks').insert({
-          order_item_id: ourItemId,
-          type: 'poll_status',
-          status: 'pending',
-        });
-      })
-    );
-
-    // Start fast follow-up checks (first at ~30s); chain stops once the report lands.
-    for (const apiItem of returnedItems) {
+    for (const c of sent) {
+      const l = linked.get(c.item_id)!;
+      await supabase.from('order_items').update({
+        api4all_order_id: l.orderId, api4all_item_code: l.itemCode, fulfillment_status: 'submitted', sla_deadline: l.sla,
+      }).eq('id', c.item_id);
+      await supabase.from('fulfillment_tasks')
+        .update({ status: 'completed', last_error: null, next_attempt_at: null })
+        .eq('order_item_id', c.item_id).eq('type', 'submit_order');
+      await supabase.from('fulfillment_tasks').insert({ order_item_id: c.item_id, type: 'poll_status', status: 'pending' });
+      // Fast follow-up checks (first at ~30s); the chain stops once the report lands.
       const p = new Promise((r) => setTimeout(r, 30000)).then(() =>
         fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/poll-order-status`, {
           method: 'POST',
           headers: { Authorization: `Bearer ${Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ order_item_id: apiItem.reference, attempt: 1 }),
+          body: JSON.stringify({ order_item_id: c.item_id, attempt: 1 }),
         }).then((r) => r.body?.cancel()).catch((e) => console.error('fast poll kick failed', e))
       );
       // @ts-ignore EdgeRuntime is provided by the Supabase runtime
       if (typeof EdgeRuntime !== 'undefined') EdgeRuntime.waitUntil(p);
     }
 
+    let gaveUp = false;
+    let nextRetry: Date | null = null;
+    for (const c of unsent) {
+      const next = nextAttemptAt(c.attempt_no, new Date(c.first_at), now);
+      if (next) {
+        nextRetry = nextRetry && nextRetry < next ? nextRetry : next;
+        await supabase.from('fulfillment_tasks')
+          .update({ last_error: message, next_attempt_at: next.toISOString() })
+          .eq('order_item_id', c.item_id).eq('type', 'submit_order');
+      } else {
+        gaveUp = true;
+        await supabase.from('fulfillment_tasks')
+          .update({ status: 'failed', last_error: message, next_attempt_at: null })
+          .eq('order_item_id', c.item_id).eq('type', 'submit_order');
+        await supabase.from('order_items').update({ fulfillment_status: 'failed' }).eq('id', c.item_id);
+      }
+    }
 
-    return new Response(
-      JSON.stringify({
-        success: true,
-        api4all_order_id: api4allOrder.id,
-        submitted: returnedItems.length,
-      }),
-      { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-    );
+    if (unsent.length) {
+      await supabase.from('audit_logs').insert({
+        action: gaveUp ? 'supplier_submit_gave_up' : 'supplier_submit_failed', entity_type: 'order', entity_id: order.id,
+        payload: { order_ref: order.order_ref, reason, message, items: unsent.map((c) => ({ id: c.item_id, attempt: c.attempt_no })) },
+      });
+      // Alert super admins on the first failure and when retries stop.
+      if (gaveUp || unsent.some((c) => c.attempt_no === 1)) {
+        const { data: admins } = await supabase.from('user_roles').select('user_id').eq('role', 'super_admin');
+        const rows = [...new Set((admins ?? []).map((a: any) => a.user_id))].map((user_id) => ({
+          user_id, order_id: order.id, kind: 'order_not_sent',
+          title: gaveUp ? `Order ${order.order_ref}: supplier sending stopped` : `Order ${order.order_ref} not sent to supplier`,
+          body: gaveUp ? `Gave up after 24 hours. Last answer: ${message}` : `${message} It will be retried automatically.`,
+          link: `/admin/orders/${order.id}`,
+        }));
+        if (rows.length) await supabase.from('notifications').insert(rows);
+      }
+    }
+
+    if (!sent.length) {
+      return json({
+        error: 'The supplier did not accept the order yet. Payment is safe and no duplicate order will be created.',
+        reason, details: message, will_retry: !gaveUp, next_attempt_at: nextRetry?.toISOString() ?? null,
+      }, 503);
+    }
+    return json({
+      success: true,
+      api4all_order_id: linked.get(sent[0].item_id)!.orderId,
+      submitted: sent.length,
+      not_sent: unsent.length,
+    });
   } catch (err) {
     console.error('create-api4all-order error:', err);
-    return new Response(
-      JSON.stringify({ error: err instanceof Error ? err.message : 'Internal error' }),
-      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-    );
+    return json({ error: err instanceof Error ? err.message : 'Internal error' }, 500);
   }
 });

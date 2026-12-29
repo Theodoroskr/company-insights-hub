@@ -9,13 +9,15 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Progress } from '@/components/ui/progress';
 import { supabase } from '@/integrations/supabase/client';
-import { deliverySummary, needsScreening, paymentStatus, reportStatus, itemDelivered, type StatusItem } from '@/lib/orderStatus';
+import { deliverySummary, needsScreening, paymentStatus, reportStatus, itemDelivered, supplierSubmission, type StatusItem, type SubmitTask } from '@/lib/orderStatus';
 
 interface Item extends StatusItem {
   id: string;
   fresh_investigation: boolean | null;
-  companies: { name: string; country_code: string } | null;
-  products: { name: string; slug: string } | null;
+  api4all_order_id: string | null;
+  companies: { name: string; country_code: string; icg_code: string | null } | null;
+  products: { name: string; slug: string; api4all_product_code: string | null } | null;
+  fulfillment_tasks: SubmitTask[];
 }
 interface Order {
   id: string;
@@ -37,8 +39,9 @@ async function loadOrders(): Promise<Order[]> {
     const { data, error } = await supabase.from('orders').select(`
       id, order_ref, status, total, currency, created_at, guest_email, payment_method, stripe_payment_intent_id,
       profiles!orders_user_id_fkey(full_name, email),
-      order_items(id, fulfillment_status, sla_deadline, fresh_investigation, screening_addon,
-        companies(name, country_code), products(name, slug),
+      order_items(id, fulfillment_status, sla_deadline, fresh_investigation, screening_addon, api4all_order_id,
+        companies(name, country_code, icg_code), products(name, slug, api4all_product_code),
+        fulfillment_tasks(type, status, attempts, last_error, next_attempt_at),
         generated_reports(id, generated_at, download_expires_at), screening_results(overall_status, error))
     `).order('created_at', { ascending: false }).order('id', { ascending: false }).range(offset, offset + 499);
     if (error) throw error;
@@ -64,6 +67,12 @@ function Chip({ children, tone = 'neutral' }: { children: React.ReactNode; tone?
   return <span className={`inline-flex rounded px-2 py-1 text-xs font-medium ${styles[tone]}`}>{children}</span>;
 }
 
+/** Paid lines that have not reached the supplier after at least one attempt (or have no retry at all). */
+const notSent = (order: Order) => order.order_items.some(item => {
+  const s = supplierSubmission(order.status, item);
+  return !!s && s.state !== 'queued';
+});
+
 const filters = [
   ['all', 'All orders'], ['payment', 'Awaiting payment'], ['progress', 'In progress'], ['ready', 'Ready'], ['attention', 'Needs attention'],
 ];
@@ -82,7 +91,7 @@ export default function AdminOrderStatusPage() {
       ...order.order_items.flatMap(item => [item.companies?.name, item.products?.name])].some(value => value?.toLowerCase().includes(q));
     const summary = deliverySummary(order.status, order.order_items);
     return matches && (filter === 'all' || filter === 'payment' && order.status === 'pending' ||
-      filter === 'ready' && summary.label === 'Ready' || filter === 'attention' && (summary.attention || order.status === 'failed') ||
+      filter === 'ready' && summary.label === 'Ready' || filter === 'attention' && (summary.attention || order.status === 'failed' || notSent(order)) ||
       filter === 'progress' && ['In progress', 'Partially ready'].includes(summary.label));
   });
   const pages = Math.max(1, Math.ceil(filtered.length / 25));
@@ -108,7 +117,7 @@ export default function AdminOrderStatusPage() {
           ['Total orders', orders.length],
           ['Awaiting payment', orders.filter(order => order.status === 'pending').length],
           ['Ready', orders.filter(order => deliverySummary(order.status, order.order_items).label === 'Ready').length],
-          ['Needs attention', orders.filter(order => deliverySummary(order.status, order.order_items).attention || order.status === 'failed').length],
+          ['Needs attention', orders.filter(order => deliverySummary(order.status, order.order_items).attention || order.status === 'failed' || notSent(order)).length],
         ].map(([label, value]) => <div key={label}><div className="text-xs font-medium text-muted-foreground">{label}</div><div className="mt-1 text-2xl font-semibold tabular-nums">{isPending ? '—' : value}</div></div>)}
       </div>
 
@@ -156,7 +165,7 @@ function OrderRows({ order, summary, payment, open, toggle }: { order: Order; su
       <td className="max-w-56 break-words px-3 py-4"><div>{order.profiles?.full_name || (order.guest_email ? 'Guest' : 'Customer')}</div><div className="mt-1 text-xs text-muted-foreground">{order.profiles?.email ?? order.guest_email ?? '—'}</div></td>
       <td className="px-3 py-4"><Chip tone={['Failed', 'Cancelled', 'Refunded'].includes(payment) ? 'bad' : payment.includes('unverified') || payment === 'Awaiting payment' ? 'warning' : 'neutral'}>{payment}</Chip><div className="mt-2 text-xs text-muted-foreground">{method} · {new Intl.NumberFormat('en-IE', { style: 'currency', currency: order.currency || 'EUR' }).format(Number(order.total))}</div></td>
       <td className="px-3 py-4"><span className="font-medium">{order.order_items.length} {order.order_items.length === 1 ? 'item' : 'items'}</span><div className="mt-1 text-xs text-muted-foreground">{order.order_items.filter(item => reportStatus(item) === 'Report available' || reportStatus(item) === 'Screening ready').length} available</div></td>
-      <td className="min-w-44 px-3 py-4"><Chip tone={summary.label === 'Ready' ? 'good' : summary.attention ? 'bad' : 'neutral'}>{summary.label}</Chip>{summary.total > 0 && <><Progress aria-label={`Delivery progress for ${ref}`} value={summary.percent} className="my-2 h-1.5" /><span className="text-xs text-muted-foreground">{summary.ready} / {summary.total} fully ready</span></>}{summary.overdue && <div className="mt-1 text-xs font-medium text-destructive">Delivery overdue</div>}</td>
+      <td className="min-w-44 px-3 py-4"><Chip tone={summary.label === 'Ready' ? 'good' : summary.attention ? 'bad' : 'neutral'}>{summary.label}</Chip>{summary.total > 0 && <><Progress aria-label={`Delivery progress for ${ref}`} value={summary.percent} className="my-2 h-1.5" /><span className="text-xs text-muted-foreground">{summary.ready} / {summary.total} fully ready</span></>}{summary.overdue && <div className="mt-1 text-xs font-medium text-destructive">Delivery overdue</div>}{notSent(order) && <div className="mt-1 text-xs font-medium text-destructive">Not sent to supplier</div>}</td>
       <td className="px-3 py-4"><Button variant="outline" size="icon" asChild><Link to={`/admin/orders/${order.id}`} aria-label={`Open order ${ref}`} title="Open order"><ExternalLink /></Link></Button></td>
     </tr>
     {open && <tr className="border-b bg-muted/20"><td colSpan={6} className="px-6 py-4">
@@ -164,10 +173,11 @@ function OrderRows({ order, summary, payment, open, toggle }: { order: Order; su
         {order.order_items.map(item => {
           const screening = item.screening_results[0];
           const ready = itemDelivered(item);
+          const submission = supplierSubmission(order.status, item);
           const overdue = !ready && summary.overdue && item.sla_deadline && new Date(item.sla_deadline).getTime() < Date.now();
           return <div key={item.id} className="grid grid-cols-[minmax(180px,2fr)_minmax(150px,1fr)_minmax(130px,1fr)_minmax(180px,1fr)] gap-4 border-b pb-4 last:border-0 last:pb-0">
             <div><div className="font-medium">{item.companies?.name ?? 'No company attached'}</div><div className="mt-1 text-xs text-muted-foreground">{item.products?.name ?? 'Product unavailable'}{item.companies?.country_code ? ` · ${item.companies.country_code}` : ''}</div>{item.fresh_investigation && <div className="mt-1 text-xs text-muted-foreground">Fresh investigation</div>}</div>
-            <div><div className="mb-2 text-xs text-muted-foreground">Report status</div><Chip tone={ready ? 'good' : item.fulfillment_status === 'failed' ? 'bad' : 'neutral'}>{reportStatus(item)}</Chip></div>
+            <div><div className="mb-2 text-xs text-muted-foreground">Report status</div><Chip tone={ready ? 'good' : item.fulfillment_status === 'failed' ? 'bad' : 'neutral'}>{reportStatus(item)}</Chip>{submission && submission.state !== 'queued' && <div className="mt-2 text-xs"><div className="font-medium text-destructive">Not sent to supplier</div><div className="mt-1 break-words text-muted-foreground">{submission.reason}</div><div className="mt-1 text-muted-foreground">{submission.state === 'retrying' ? `Attempt ${submission.attempts} · next retry ${date(submission.nextAt)}` : submission.state === 'stopped' ? `Stopped after ${submission.attempts} attempts` : 'Open the order to send it'}</div></div>}</div>
             <div><div className="mb-2 text-xs text-muted-foreground">Compliance screening</div>{needsScreening(item) ? <Chip tone={screening?.overall_status === 'clear' ? 'good' : screening?.overall_status === 'error' || screening?.error ? 'bad' : 'warning'}>{screening?.error ? 'Failed' : ({ clear: 'Clear', review: 'Review required', hit: 'Hit', error: 'Failed', pending: 'Pending' }[screening?.overall_status ?? ''] ?? 'Pending')}</Chip> : <span className="text-xs text-muted-foreground">Not ordered</span>}</div>
             <div><div className="mb-2 text-xs text-muted-foreground">Delivery</div><div className={`text-xs ${overdue ? 'text-destructive' : 'text-muted-foreground'}`}>{item.sla_deadline ? `${overdue ? 'Overdue' : 'Due'}: ${date(item.sla_deadline)}` : 'No deadline set'}</div>{item.generated_reports[0] && <div className="mt-1 text-xs text-muted-foreground">Generated: {date(item.generated_reports[0].generated_at)}</div>}{item.generated_reports.some(report => report.download_expires_at && new Date(report.download_expires_at).getTime() < Date.now()) && <div className="mt-1 text-xs text-destructive">Download access expired</div>}</div>
           </div>;

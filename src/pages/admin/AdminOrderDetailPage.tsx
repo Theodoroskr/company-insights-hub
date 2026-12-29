@@ -5,6 +5,7 @@ import AdminLayout from '../../components/layout/AdminLayout';
 import { supabase } from '@/integrations/supabase/client';
 import { format } from 'date-fns';
 import { toast } from '@/hooks/use-toast';
+import { supplierSubmission, type SubmitTask } from '@/lib/orderStatus';
 
 interface OrderDetail {
   id: string;
@@ -39,6 +40,9 @@ interface ItemDetail {
   verified_at: string | null;
   verified_by: string | null;
   verification_note: string | null;
+  products: { api4all_product_code: string | null } | null;
+  companies: { icg_code: string | null } | null;
+  fulfillment_tasks: SubmitTask[];
 }
 
 const STATUS_OPTIONS = ['pending', 'paid', 'processing', 'completed', 'failed', 'refunded', 'cancelled'];
@@ -81,6 +85,7 @@ export default function AdminOrderDetailPage() {
   const [refundAmount, setRefundAmount] = useState('');
   const [refundReason, setRefundReason] = useState('');
   const [reconciling, setReconciling] = useState(false);
+  const [sending, setSending] = useState(false);
 
   const reconcileWithApi4All = async () => {
     if (!id) return;
@@ -113,6 +118,30 @@ export default function AdminOrderDetailPage() {
     }
   };
 
+  const sendToSupplier = async () => {
+    if (!id) return;
+    setSending(true);
+    try {
+      const { data, error } = await supabase.functions.invoke('create-api4all-order', { body: { order_id: id, force: true } });
+      let detail: any = data;
+      if (error) detail = await (error as any).context?.json?.().catch(() => null);
+      if (!error && detail?.submitted > 0) {
+        toast({ title: 'Sent to supplier', description: `API4ALL order ${detail.api4all_order_id} · ${detail.submitted} item(s).` });
+      } else if (!error) {
+        toast({ title: 'Nothing was sent', description: detail?.message ?? 'No unsent supplier items on this order.' });
+      } else {
+        toast({
+          title: 'Supplier did not accept the order',
+          description: `${detail?.details ?? detail?.error ?? error.message}${detail?.will_retry ? ' It will be retried automatically.' : ''}`,
+          variant: 'destructive',
+        });
+      }
+    } finally {
+      setSending(false);
+      await fetchOrder();
+    }
+  };
+
   const fetchOrder = async () => {
     if (!id) return;
     setLoading(true);
@@ -125,8 +154,9 @@ export default function AdminOrderDetailPage() {
           id, unit_price, vat_amount, speed, fulfillment_status, sla_deadline,
           api4all_order_id, api4all_item_code, assigned_to,
           verified_at, verified_by, verification_note,
-          companies ( name ),
-          products ( name ),
+          companies ( name, icg_code ),
+          products ( name, api4all_product_code ),
+          fulfillment_tasks ( type, status, attempts, last_error, next_attempt_at ),
           generated_reports ( api4all_raw_json )
         )
       `)
@@ -157,6 +187,9 @@ export default function AdminOrderDetailPage() {
           verified_at: i.verified_at ?? null,
           verified_by: i.verified_by ?? null,
           verification_note: i.verification_note ?? null,
+          products: i.products ?? null,
+          companies: i.companies ?? null,
+          fulfillment_tasks: i.fulfillment_tasks ?? [],
         })),
       });
       setNotes(o.notes ?? '');
@@ -315,6 +348,28 @@ export default function AdminOrderDetailPage() {
                     {item.sla_deadline && <div>SLA Deadline: {format(new Date(item.sla_deadline), 'MMM d, HH:mm')}</div>}
                     {item.assigned_to && <div>Assigned to: {item.assigned_to}</div>}
                   </div>
+                  {(() => {
+                    const submission = supplierSubmission(order.status, item);
+                    if (!submission) return null;
+                    return (
+                      <div role="status" className="mb-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-xs">
+                        <div className="font-semibold text-destructive">{submission.state === 'queued' ? 'Waiting to be sent to supplier' : 'Not sent to supplier'}</div>
+                        <div className="mt-1 break-words text-foreground">{submission.reason}</div>
+                        <div className="mt-1 text-muted-foreground">
+                          {submission.state === 'retrying' && `Attempt ${submission.attempts} · next automatic retry ${submission.nextAt ? format(new Date(submission.nextAt), 'MMM d, HH:mm') : 'soon'}`}
+                          {submission.state === 'stopped' && `Automatic retries stopped after ${submission.attempts} attempts`}
+                          {submission.state === 'queued' && 'The first attempt runs right after payment'}
+                        </div>
+                        <button
+                          onClick={sendToSupplier}
+                          disabled={sending}
+                          className="mt-2 rounded border bg-background px-2.5 py-1 font-medium hover:bg-muted transition-colors disabled:opacity-50"
+                        >
+                          {sending ? 'Sending…' : 'Send to supplier now'}
+                        </button>
+                      </div>
+                    );
+                  })()}
                   <div className="flex items-center gap-3 flex-wrap">
                     <select
                       value={item.fulfillment_status}

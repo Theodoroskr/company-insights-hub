@@ -193,6 +193,33 @@ Deno.serve(async (req) => {
       if (todo.length) console.log(`poll-order-status: started ${todo.length} pending screenings`);
     } catch (e) { console.error('screening sweep error', e); }
 
+    // Paid lines that never reached the supplier: send the ones whose retry is due.
+    if (!targetId) try {
+      const { data: due } = await supabase
+        .from('fulfillment_tasks')
+        .select('id, order_items:order_item_id!inner(order_id, api4all_order_id, orders:order_id!inner(status))')
+        .eq('type', 'submit_order').eq('status', 'pending')
+        .lte('next_attempt_at', new Date().toISOString())
+        .order('next_attempt_at', { ascending: true })
+        .limit(50);
+      const orderIds = new Set<string>();
+      for (const t of (due ?? []) as any[]) {
+        if (t.order_items?.api4all_order_id) {
+          await supabase.from('fulfillment_tasks').update({ status: 'completed', next_attempt_at: null }).eq('id', t.id);
+        } else if (['paid', 'processing', 'partial'].includes(t.order_items?.orders?.status ?? '')) {
+          orderIds.add(t.order_items.order_id);
+        }
+      }
+      const batch = [...orderIds].slice(0, 5);
+      await Promise.allSettled(batch.map((order_id) =>
+        fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/create-api4all-order`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ order_id }),
+        }).then((r) => r.body?.cancel())));
+      if (batch.length) console.log(`poll-order-status: retried supplier submission for ${batch.length} orders`);
+    } catch (e) { console.error('submission retry sweep error', e); }
+
     // Get all order items that need polling
     let q = supabase
       .from('order_items')

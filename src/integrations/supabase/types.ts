@@ -368,6 +368,8 @@ export type Database = {
           created_at: string | null
           id: string
           last_attempt_at: string | null
+          last_error: string | null
+          next_attempt_at: string | null
           order_item_id: string | null
           status: string
           type: string
@@ -378,6 +380,8 @@ export type Database = {
           created_at?: string | null
           id?: string
           last_attempt_at?: string | null
+          last_error?: string | null
+          next_attempt_at?: string | null
           order_item_id?: string | null
           status?: string
           type: string
@@ -387,6 +391,8 @@ export type Database = {
           created_at?: string | null
           id?: string
           last_attempt_at?: string | null
+          last_error?: string | null
+          next_attempt_at?: string | null
           order_item_id?: string | null
           status?: string
           type?: string
@@ -1403,6 +1409,14 @@ export type Database = {
         Returns: undefined
       }
       check_cron_secret: { Args: { _s: string }; Returns: boolean }
+      claim_order_submission: {
+        Args: { _order_id: string }
+        Returns: {
+          attempt_no: number
+          first_at: string
+          item_id: string
+        }[]
+      }
       create_checkout_order: {
         Args: { _items: Json; _order: Json }
         Returns: string

@@ -48,3 +48,28 @@ export function deliverySummary(status: string | null, items: StatusItem[], now 
     !items.length ? 'No report items' : ready === items.length ? 'Ready' : failed ? 'Needs attention' : ready > 0 ? 'Partially ready' : 'In progress';
   return { ready: settled ? ready : 0, total: items.length, percent: settled && items.length ? Math.round(ready / items.length * 100) : 0, label, overdue, attention: failed || overdue };
 }
+
+export interface SubmitTask { type: string; status: string; attempts: number; last_error: string | null; next_attempt_at: string | null }
+export interface SubmissionItem {
+  fulfillment_status: string | null;
+  api4all_order_id: string | null;
+  products: { api4all_product_code?: string | null } | null;
+  companies: { icg_code?: string | null } | null;
+  fulfillment_tasks?: SubmitTask[] | null;
+}
+
+/**
+ * For a paid report line that should go to the supplier but has no supplier order yet:
+ * why, how many attempts were made and when the next one is due. Null when it does not apply.
+ */
+export function supplierSubmission(orderStatus: string | null, item: SubmissionItem) {
+  if (!['paid', 'processing', 'partial'].includes(orderStatus ?? '')) return null;
+  if (item.api4all_order_id || !item.products?.api4all_product_code) return null;
+  if ((item.companies?.icg_code ?? '').startsWith('INV:')) return null;
+  if (!['pending', 'failed'].includes(item.fulfillment_status ?? '')) return null;
+  const task = (item.fulfillment_tasks ?? []).find(t => t.type === 'submit_order');
+  if (!task) return { state: 'manual' as const, reason: 'Placed before automatic retries existed — it is not retried automatically.', attempts: 0, nextAt: null };
+  if (task.status === 'failed') return { state: 'stopped' as const, reason: task.last_error ?? 'Retries stopped after 24 hours.', attempts: task.attempts, nextAt: null };
+  if (task.attempts === 0) return { state: 'queued' as const, reason: 'Waiting for the first attempt.', attempts: 0, nextAt: task.next_attempt_at };
+  return { state: 'retrying' as const, reason: task.last_error ?? 'Supplier did not confirm the order.', attempts: task.attempts, nextAt: task.next_attempt_at };
+}
