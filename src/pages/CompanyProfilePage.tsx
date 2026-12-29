@@ -5,9 +5,10 @@ import { useReportDates, getAvailability, formatArchiveDate, URGENT_LABEL } from
 import React, { useEffect, useState, useCallback } from 'react';
 import { priceProduct, formatEur } from '../lib/pricing';
 import { regionalCatalogue } from '../lib/regionalPricing';
+import { creditUpsellProduct } from '../lib/reportUpsell';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
-import { Check, ShoppingCart, Lock, ShieldCheck, Printer, User as UserIcon, Building2, FileCheck } from 'lucide-react';
+import { Check, ShoppingCart, Lock, ShieldCheck, Printer, TrendingUp, User as UserIcon, Building2, FileCheck } from 'lucide-react';
 import PageLayout from '../components/layout/PageLayout';
 import StatusBadge from '../components/ui/StatusBadge';
 import GatedContent from '../components/ui/GatedContent';
@@ -66,6 +67,8 @@ export default function CompanyProfilePage() {
   const [hasEnhancedKyb, setHasEnhancedKyb] = useState(false);
   const [screeningPending, setScreeningPending] = useState(false);
   const [profileTab, setProfileTab] = useState<'overview' | 'compliance'>('overview');
+  const [ownedSlugs, setOwnedSlugs] = useState<string[]>([]);
+  const [showOrderPanel, setShowOrderPanel] = useState(false);
 
   const getCountryInfo = (code: string) => {
     return countries.find((c) => c.code.toUpperCase() === code.toUpperCase());
@@ -221,7 +224,7 @@ export default function CompanyProfilePage() {
 
       const { data: { session } } = await supabase.auth.getSession();
       if (!session?.user) {
-        if (!cancelled) { setIsUnlocked(false); setPurchaseInfo(null); }
+        if (!cancelled) { setIsUnlocked(false); setPurchaseInfo(null); setOwnedSlugs([]); }
         return;
       }
 
@@ -250,6 +253,7 @@ export default function CompanyProfilePage() {
       const data = active.map((x) => x.r) as unknown as typeof rawData;
       const SCREEN_ONLY = ['company-aml-screening', 'aml-screening-with-directors'];
       const allRows = (data ?? []) as unknown as Array<{ products?: { slug?: string } | null }>;
+      setOwnedSlugs(error ? [] : allRows.map((r) => r.products?.slug ?? '').filter(Boolean));
       // Standalone screening unlocks only the Compliance tab, not the report data
       const unlocked = !error && allRows.some((r) => !SCREEN_ONLY.includes(r.products?.slug ?? ''));
       const screenOnlyItem = !error ? allRows.find((r) => SCREEN_ONLY.includes(r.products?.slug ?? '')) as { id?: string } | undefined : undefined;
@@ -455,9 +459,14 @@ export default function CompanyProfilePage() {
     products.find((p) => p.slug?.includes('structure') || p.name?.toLowerCase().includes('structure')) ||
     undefined;
   const samplePdfUrl = products[0]?.sample_pdf_url ?? null;
+  // A purchased report is read full width; the order panel only shows on request.
+  const sidebarVisible = !isUnlocked || showOrderPanel;
+  const creditUpsell = isUnlocked ? creditUpsellProduct(ownedSlugs, products) : null;
+
 
   const openStructureModal = () => {
     if (structureProduct ?? reportProducts[0]) setStructureModalOpen(true);
+    else if (!sidebarVisible) setShowOrderPanel(true);
     else document.getElementById('sidebar-products')?.scrollIntoView({ behavior: 'smooth' });
   };
 
@@ -554,6 +563,17 @@ export default function CompanyProfilePage() {
                     Print dossier
                   </button>
                 )}
+                {isUnlocked && (
+                  <button
+                    type="button"
+                    onClick={() => setShowOrderPanel((v) => !v)}
+                    className="print:hidden inline-flex items-center gap-2 px-3 py-1.5 text-sm font-semibold border rounded-md hover:opacity-90"
+                    style={{ borderColor: 'var(--bg-border)', color: 'var(--text-body)' }}
+                  >
+                    <ShoppingCart className="w-4 h-4" />
+                    {showOrderPanel ? 'Hide other reports' : 'Order another report'}
+                  </button>
+                )}
               </div>
 
               <DossierSummary company={viewCompany} countryInfo={countryInfo} />
@@ -581,6 +601,31 @@ export default function CompanyProfilePage() {
                 info={purchaseInfo}
                 onReorder={() => (kybProduct ? setKybModalOpen(true) : openStructureModal())}
               />
+            )}
+
+            {creditUpsell && (
+              <div
+                className="print:hidden flex flex-wrap items-center justify-between gap-3 rounded-lg px-4 py-3"
+                style={{ background: 'var(--brand-primary)', color: 'var(--text-on-accent, #fff)' }}
+              >
+                <div className="flex items-start gap-3 min-w-0">
+                  <TrendingUp className="w-5 h-5 mt-0.5 shrink-0" aria-hidden />
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold">Add the {creditUpsell.name} for {company.name}</p>
+                    <p className="text-xs opacity-80">
+                      You have the structure. The credit report adds the credit assessment and financial standing of this company.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => { setKybModalProductOverride(creditUpsell); setKybModalOpen(true); }}
+                  className="shrink-0 px-4 py-2 rounded-md text-sm font-semibold"
+                  style={{ background: 'var(--brand-accent)', color: 'var(--text-on-accent, #fff)' }}
+                >
+                  Order credit report — {formatEur(priceProduct(creditUpsell, 0).net, 0)}
+                </button>
+              </div>
             )}
 
             <h2 className="text-xl font-semibold text-foreground">Company overview</h2>
@@ -1152,6 +1197,13 @@ export default function CompanyProfilePage() {
                   preselectedCompany={company as unknown as import('../types/database').Company}
                 />
               )}
+              {(structureProduct ?? reportProducts[0]) && <OrderReportModal
+                isOpen={structureModalOpen}
+                onClose={() => setStructureModalOpen(false)}
+                preselectedProduct={structureProduct ?? reportProducts[0]}
+                preselectedCompany={company}
+              />}
+
             {/* H — Disclaimer */}
             <div
               className="mt-8 pt-6 text-xs italic"
@@ -1168,15 +1220,9 @@ export default function CompanyProfilePage() {
           </div>
 
           {/* ── SIDEBAR ── */}
+          {sidebarVisible && (
           <aside id="sidebar-products" className="w-full lg:w-[52%] shrink-0 order-1 lg:order-2">
             <div className="space-y-4">
-
-              {(structureProduct ?? reportProducts[0]) && <OrderReportModal
-                isOpen={structureModalOpen}
-                onClose={() => setStructureModalOpen(false)}
-                preselectedProduct={structureProduct ?? reportProducts[0]}
-                preselectedCompany={company}
-              />}
 
               {/* Card 1 — All Reports + Certificates */}
               {(reportProducts.length > 0 || certificateProducts.length > 0) && (
@@ -1293,6 +1339,7 @@ export default function CompanyProfilePage() {
               )}
             </div>
           </aside>
+          )}
         </div>
       </div>
     </PageLayout>
