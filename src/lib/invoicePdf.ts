@@ -167,10 +167,11 @@ export async function downloadInvoicePdf(data: InvoiceData) {
   ].filter(Boolean) as string[];
   let buyerEnd = y;
   buyerLines.forEach((l) => {
-    (doc.splitTextToSize(l, 52) as string[]).forEach((seg, i) => {
+    const segs = doc.splitTextToSize(l, 52) as string[];
+    segs.forEach((seg, i) => {
       doc.text(seg, M + 85, buyerEnd + i * 4.6);
     });
-    buyerEnd += 4.6;
+    buyerEnd += 4.6 * segs.length;
   });
   y += 4.6;
   doc.setTextColor(...MUTED);
