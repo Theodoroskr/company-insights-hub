@@ -26,6 +26,7 @@ const NAV_ITEMS: { label: string; icon: any; to: string; section: string }[] = [
   { label: 'Order Status',  icon: Activity,         to: '/admin/order-status',   section: 'orders' },
   { label: 'Fulfillment',   icon: Settings2,        to: '/admin/fulfillment',    section: 'fulfillment' },
   { label: 'Products',      icon: Package,          to: '/admin/products',       section: 'products' },
+  { label: 'Contact messages', icon: ScrollText, to: '/admin/contact', section: 'customers' },
   { label: 'Customers',     icon: Users,            to: '/admin/customers',      section: 'customers' },
   { label: 'Enterprise Billing', icon: Users,       to: '/admin/billing',        section: 'customers' },
   { label: 'Promo Codes',   icon: Tag,              to: '/admin/promo-codes',    section: 'promo_codes' },

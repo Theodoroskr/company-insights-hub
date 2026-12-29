@@ -27,3 +27,6 @@
 - [x] Add the uploaded Infocredit Group logo to the About page only; keep Infocredit World as the site header logo; desktop/mobile image and overflow checks passed
 
 - [x] Add an API4ALL data and API availability page with official documentation and sandbox links; desktop/mobile route, logo and link checks passed
+
+- [x] Update Contact with approved offices, validated message storage, number verification, optional news consent and staff inbox; desktop/mobile, live submission and owner notification verified.
+- [ ] Connect infocreditworld.com — waiting for domain setup confirmation.

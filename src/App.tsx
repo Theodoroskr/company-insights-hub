@@ -52,6 +52,7 @@ const AccountBillingPage = lazy(() => import("./pages/account/AccountBillingPage
 const AdminBillingPage = lazy(() => import("./pages/admin/AdminBillingPage"));
 
 // Admin pages
+const AdminContactPage = lazy(() => import("./pages/admin/AdminContactPage"));
 const AdminDashboard = lazy(() => import("./pages/admin/AdminDashboard"));
 const AdminOrdersPage = lazy(() => import("./pages/admin/AdminOrdersPage"));
 const AdminOrderStatusPage = lazy(() => import("./pages/admin/AdminOrderStatusPage"));
@@ -148,6 +149,7 @@ const App = () => (
               <Route path="/admin/fulfillment" element={<AdminRoute section="fulfillment"><AdminFulfillmentPage /></AdminRoute>} />
               <Route path="/admin/products" element={<AdminRoute section="products"><AdminProductsPage /></AdminRoute>} />
               <Route path="/admin/billing" element={<AdminRoute section="customers"><AdminBillingPage /></AdminRoute>} />
+              <Route path="/admin/contact" element={<AdminRoute section="customers"><AdminContactPage /></AdminRoute>} />
               <Route path="/admin/customers" element={<AdminRoute section="customers"><AdminCustomersPage /></AdminRoute>} />
               <Route path="/admin/promo-codes" element={<AdminRoute section="promo_codes"><AdminPromoCodesPage /></AdminRoute>} />
               <Route path="/admin/source-health" element={<AdminRoute section="source_health"><AdminSourceHealthPage /></AdminRoute>} />

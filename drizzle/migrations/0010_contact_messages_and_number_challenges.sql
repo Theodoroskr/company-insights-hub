@@ -1,0 +1,11 @@
+CREATE TABLE public.contact_messages (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid REFERENCES public.tenants(id), first_name text NOT NULL CHECK(length(first_name) BETWEEN 1 AND 100), last_name text NOT NULL CHECK(length(last_name) BETWEEN 1 AND 100), email text NOT NULL CHECK(length(email) <= 255), company text NOT NULL DEFAULT '' CHECK(length(company) <= 200), subject text NOT NULL CHECK(length(subject) BETWEEN 1 AND 200), message text NOT NULL CHECK(length(message) BETWEEN 1 AND 5000), news_consent boolean NOT NULL DEFAULT false, created_at timestamptz NOT NULL DEFAULT now());
+CREATE INDEX contact_messages_tenant_idx ON public.contact_messages(tenant_id);
+CREATE INDEX contact_messages_created_idx ON public.contact_messages(created_at DESC, id DESC);
+GRANT SELECT ON public.contact_messages TO authenticated;
+GRANT ALL ON public.contact_messages TO service_role;
+ALTER TABLE public.contact_messages ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Customer staff read contact messages" ON public.contact_messages FOR SELECT TO authenticated USING(public.has_permission(auth.uid(), 'customers', false));
+CREATE TABLE public.contact_challenges (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), answer text NOT NULL, expires_at timestamptz NOT NULL);
+CREATE INDEX contact_challenges_expiry_idx ON public.contact_challenges(expires_at);
+GRANT ALL ON public.contact_challenges TO service_role;
+ALTER TABLE public.contact_challenges ENABLE ROW LEVEL SECURITY;

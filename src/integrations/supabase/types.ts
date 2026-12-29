@@ -252,6 +252,73 @@ export type Database = {
           },
         ]
       }
+      contact_challenges: {
+        Row: {
+          answer: string
+          expires_at: string
+          id: string
+        }
+        ComputedFields: never
+        Insert: {
+          answer: string
+          expires_at: string
+          id?: string
+        }
+        Update: {
+          answer?: string
+          expires_at?: string
+          id?: string
+        }
+        Relationships: []
+      }
+      contact_messages: {
+        Row: {
+          company: string
+          created_at: string
+          email: string
+          first_name: string
+          id: string
+          last_name: string
+          message: string
+          news_consent: boolean
+          subject: string
+          tenant_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          company?: string
+          created_at?: string
+          email: string
+          first_name: string
+          id?: string
+          last_name: string
+          message: string
+          news_consent?: boolean
+          subject: string
+          tenant_id?: string | null
+        }
+        Update: {
+          company?: string
+          created_at?: string
+          email?: string
+          first_name?: string
+          id?: string
+          last_name?: string
+          message?: string
+          news_consent?: boolean
+          subject?: string
+          tenant_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "contact_messages_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       countries: {
         Row: {
           aml_risk: string | null

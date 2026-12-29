@@ -30,3 +30,5 @@ Technical rules for this project.
 - Monthly `check-risk-sources` fingerprints source pages (`risk_source_snapshots`), alerts super_admins; values stay human-reviewed — pages can't be parsed reliably.
 - Country risk: `countryRisk.ts` = defaults; staff rows in `country_risk_overrides` (section `risk`) override via `useCountryRisk` — no code edits per alert.
 - Public risk overrides via SECURITY DEFINER `get_country_risk_override` (no note/updated_by); table SELECT is risk-staff only.
+
+- Contact submissions use `contact-message`: consume a private, single-attempt number challenge before storing; staff reads use customer-section permissions and owner emails happen only after storage — prevents public message reads and replayed verification.

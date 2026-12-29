@@ -1,0 +1,1 @@
+ALTER POLICY "Customer staff read contact messages" ON public.contact_messages USING ((select public.has_permission((select auth.uid()), 'customers', false)));
