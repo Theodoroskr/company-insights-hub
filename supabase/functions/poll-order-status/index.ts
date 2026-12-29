@@ -1,4 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { saveReportNames } from '../_shared/report-people.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -300,6 +301,7 @@ Deno.serve(async (req) => {
                   });
                   if (insErr) throw insErr;
                 }
+                await saveReportNames(supabase, (item as any).company_id, reportJson);
                 await supabase.from('order_items').update({ fulfillment_status: 'completed' }).eq('id', item.id);
                 stored = true;
               } catch (e) {

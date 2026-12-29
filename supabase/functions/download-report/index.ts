@@ -1,5 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { renderStructuredReport } from './reportLayout.ts';
+import { reportNames } from '../_shared/report-people.ts';
 import { PDFDocument, StandardFonts, rgb, type PDFPage, type PDFFont } from 'https://esm.sh/pdf-lib@1.17.1';
 
 const corsHeaders = {
@@ -19,6 +20,32 @@ function buildReportDisclaimerBody(brandName?: string | null): string {
     'This report does not constitute legal, financial or professional advice and must not be relied upon as such.',
     `© ${year} Infocredit Group Ltd. All rights reserved. Unauthorised reproduction, distribution or resale of this report is prohibited.`,
   ].join(' ');
+}
+
+type CoverDetails = { companyName: string; latinName?: string | null; productName: string; registrationNumber: string | null; meta: string };
+
+// The built-in PDF fonts only cover Western European characters.
+const winAnsi = (s: string) => String(s ?? '').replace(/[^\x20-\x7E\xA0-\xFF]/g, '').replace(/\s+/g, ' ').trim();
+
+// A font that also prints Greek and Cyrillic, used for the company name on the cover.
+const UNICODE_BOLD_URL = 'https://cdn.jsdelivr.net/gh/notofonts/notofonts.github.io@main/fonts/NotoSans/hinted/ttf/NotoSans-Bold.ttf';
+let unicodeBoldBytes: Uint8Array | null = null;
+async function embedUnicodeBold(doc: PDFDocument): Promise<PDFFont | null> {
+  try {
+    if (!unicodeBoldBytes) {
+      const res = await fetch(UNICODE_BOLD_URL, { signal: AbortSignal.timeout(5000) });
+      if (!res.ok) throw new Error(`font ${res.status}`);
+      unicodeBoldBytes = new Uint8Array(await res.arrayBuffer());
+    }
+    // deno-lint-ignore no-explicit-any
+    const mod: any = await import('https://esm.sh/@pdf-lib/fontkit@1.1.1');
+    const fontkit = mod.default ?? mod;
+    doc.registerFontkit(fontkit);
+    return await doc.embedFont(unicodeBoldBytes, { subset: true });
+  } catch (e) {
+    console.error('[download-report] cover font unavailable, using Latin name', e instanceof Error ? e.message : 'unknown');
+    return null;
+  }
 }
 
 function sanitizeFilename(input: string): string {
@@ -46,7 +73,7 @@ function drawWordmark(page: PDFPage, font: PDFFont, bold: PDFFont, x: number, y:
 async function brandReportPdf(
   pdfBytes: Uint8Array,
   disclaimer: string,
-  details: { companyName: string; productName: string; registrationNumber: string | null; meta: string },
+  details: CoverDetails,
 ): Promise<Uint8Array> {
   const existing = await PDFDocument.load(pdfBytes, { ignoreEncryption: true });
   const doc = await PDFDocument.create();
@@ -67,12 +94,12 @@ async function brandReportPdf(
     x: 56, y: coverHeight - 214, size: 10, font: bold, color: cyan,
   });
 
-  const wrapCover = (text: string, size: number, maxWidth: number): string[] => {
+  const wrapCover = (text: string, size: number, maxWidth: number, f: PDFFont = bold): string[] => {
     const lines: string[] = [];
     let line = '';
     for (const word of text.split(' ')) {
       const candidate = line ? `${line} ${word}` : word;
-      if (bold.widthOfTextAtSize(candidate, size) > maxWidth && line) {
+      if (f.widthOfTextAtSize(candidate, size) > maxWidth && line) {
         lines.push(line);
         line = word;
       } else line = candidate;
@@ -81,12 +108,38 @@ async function brandReportPdf(
     return lines;
   };
 
+  // Company name: as registered when it can be printed, otherwise in Latin characters.
+  const registeredName = String(details.companyName ?? '').replace(/\s+/g, ' ').trim();
+  const latinName = winAnsi(details.latinName ?? '');
+  let titleFont = bold;
+  let title = registeredName;
+  let subtitle = '';
+  if (winAnsi(registeredName) !== registeredName) {
+    const uni = await embedUnicodeBold(doc);
+    const set = uni ? new Set(uni.getCharacterSet()) : null;
+    if (uni && set && [...registeredName].every((ch) => set.has(ch.codePointAt(0)!))) {
+      titleFont = uni;
+      subtitle = latinName;
+    } else {
+      title = latinName || winAnsi(registeredName) || 'Company report';
+    }
+  }
+  const titleSize = title.length > 60 ? 20 : 28;
   let coverY = coverHeight - 260;
-  for (const line of wrapCover(details.companyName, 28, coverWidth - 112)) {
-    cover.drawText(line, { x: 56, y: coverY, size: 28, font: bold, color: navy });
-    coverY -= 36;
+  for (const line of wrapCover(title, titleSize, coverWidth - 112, titleFont)) {
+    cover.drawText(line, { x: 56, y: coverY, size: titleSize, font: titleFont, color: navy });
+    coverY -= titleSize + 8;
+  }
+  if (subtitle) {
+    coverY -= 2;
+    for (const line of wrapCover(subtitle, 11, coverWidth - 112, font)) {
+      cover.drawText(line, { x: 56, y: coverY, size: 11, font, color: rgb(0.4, 0.44, 0.5) });
+      coverY -= 15;
+    }
   }
   coverY -= 10;
+  details = { ...details, productName: winAnsi(details.productName), registrationNumber: details.registrationNumber ? winAnsi(details.registrationNumber) : null, meta: winAnsi(details.meta) };
+  disclaimer = disclaimer.split('\n').map(winAnsi).join('\n');
   cover.drawText(details.productName, { x: 56, y: coverY, size: 15, font, color: rgb(0.25, 0.3, 0.38) });
   coverY -= 30;
   if (details.registrationNumber) {
@@ -149,7 +202,7 @@ async function brandReportPdf(
 async function buildJsonReportPdf(
   rawData: unknown,
   disclaimer: string,
-  details: { companyName: string; productName: string; registrationNumber: string | null; meta: string },
+  details: CoverDetails,
 ): Promise<Uint8Array> {
   const body = await renderStructuredReport(rawData, details.productName, details.meta);
   return brandReportPdf(body, disclaimer, details);
@@ -228,6 +281,8 @@ Deno.serve(async (req) => {
 
     const generatedAt = report.generated_at ?? null;
     const orderRef = orderItem?.orders?.order_ref ?? null;
+    const latinName = reportNames(report.api4all_raw_json).latinName ?? null;
+    const fileCompany = sanitizeFilename(String(orderItem?.companies?.name ?? '')) === 'report' && latinName ? latinName : orderItem?.companies?.name;
     const disclaimer = buildReportDisclaimerBody(brandName);
     const metaParts: string[] = [];
     if (generatedAt) metaParts.push(`Generated: ${new Date(generatedAt).toLocaleDateString('en-GB')}`);
@@ -247,11 +302,12 @@ Deno.serve(async (req) => {
             const fullText = metaParts.length ? `${disclaimer}\n\n${metaParts.join('  ·  ')}` : disclaimer;
             const mergedBytes = await brandReportPdf(pdfBytes, fullText, {
               companyName: orderItem?.companies?.name || 'Company report',
+              latinName,
               productName: orderItem?.products?.name || 'Company intelligence report',
               registrationNumber: orderItem?.companies?.reg_no ?? null,
               meta: metaParts.join('  ·  '),
             });
-            const base = [orderItem?.companies?.name, orderItem?.products?.name]
+            const base = [fileCompany, orderItem?.products?.name]
               .filter(Boolean)
               .map((s) => sanitizeFilename(String(s)))
               .join('-') || `report-${report.id}`;
@@ -275,12 +331,13 @@ Deno.serve(async (req) => {
     const fullText = metaParts.length ? `${disclaimer}\n\n${metaParts.join('  ·  ')}` : disclaimer;
     const details = {
       companyName: orderItem?.companies?.name || 'Company report',
+      latinName,
       productName: orderItem?.products?.name || 'Company intelligence report',
       registrationNumber: orderItem?.companies?.reg_no ?? null,
       meta: metaParts.join('  ·  '),
     };
     const pdfBytes = await buildJsonReportPdf(report.api4all_raw_json, fullText, details);
-    const base = [orderItem?.companies?.name, orderItem?.products?.name]
+    const base = [fileCompany, orderItem?.products?.name]
       .filter(Boolean)
       .map((s) => sanitizeFilename(String(s)))
       .join('-') || `report-${report.id}`;

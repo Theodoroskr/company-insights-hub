@@ -485,6 +485,9 @@ export default function SearchResultsPage() {
                           >
                             {company.name}
                           </Link>
+                          {company.name_latin && (
+                            <p className="text-xs truncate" style={{ color: 'var(--text-muted)' }}>{company.name_latin}</p>
+                          )}
                           <div className="flex flex-wrap items-center gap-1.5 mt-1">
                             <span
                               className="inline-flex items-center gap-1 whitespace-nowrap text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded border"

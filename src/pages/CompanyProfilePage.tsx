@@ -434,6 +434,9 @@ export default function CompanyProfilePage() {
       psc: a4a.shareholders.map((s) => ({ name: s.name, kind: s.isCompany ? 'corporate' : 'individual' })),
     },
   } as typeof company : company;
+  const savedNames = (company.raw_source_json ?? null) as { name_latin?: string; trade_name?: string } | null;
+  const latinName = a4a?.latinName ?? savedNames?.name_latin;
+  const tradeName = a4a?.tradeName ?? savedNames?.trade_name;
   const a4aEvents = a4a ? [
     ...a4a.officers.filter((o) => o.appointed).map((o) => ({ date: o.appointed!, title: `${o.name} appointed`, detail: o.roles.join(' / '), kind: 'officer' as const })),
     ...a4a.charges.filter((c) => c.registered).map((c) => ({
@@ -517,7 +520,7 @@ export default function CompanyProfilePage() {
     <PageLayout>
       <Helmet>
         <title>
-          {company.name} — Company Profile | {tenant?.brand_name ?? 'Companies House'}
+          {company.name}{latinName ? ` (${latinName})` : ''} — Company Profile | {tenant?.brand_name ?? 'Companies House'}
         </title>
         <meta
           name="description"
@@ -550,6 +553,13 @@ export default function CompanyProfilePage() {
                 >
                   {company.name}
                 </h1>
+                {(latinName || tradeName) && (
+                  <p className="basis-full text-sm" style={{ color: 'var(--text-body)' }}>
+                    {latinName && <span>{latinName}</span>}
+                    {latinName && tradeName && <span style={{ color: 'var(--text-muted)' }}> · </span>}
+                    {tradeName && <span>Trading as {tradeName}</span>}
+                  </p>
+                )}
                 {company.status && <StatusBadge status={company.status} className="text-sm px-3 py-1" />}
                 <SaveCompanyButton companyId={company.id} variant="full" stopPropagation={false} />
                 {isUnlocked && (

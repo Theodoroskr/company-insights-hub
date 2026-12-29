@@ -10,6 +10,7 @@
 // ============================================================
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { getCallerUser, isServiceCall, isStaffFor } from "../_shared/order-auth.ts";
+import { isFormerOfficer } from "../_shared/report-people.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -82,8 +83,8 @@ function pickName(o: Record<string, unknown>): string | undefined {
 function isInactive(o: Record<string, unknown>): boolean {
   if (o.resigned_on || o.resignedOn) return true;
   if (o.ceased_on || o.ceasedOn || o.ceased) return true;
-  // API4ALL shape: Active flag + EndDate
-  if (o.Active === 0 || o.EndDate) return true;
+  // API4ALL shape: Active flag + EndDate (a future end date is a running term, not a departure)
+  if (('Active' in o || 'EndDate' in o) && isFormerOfficer(o)) return true;
   const status = (o.status ?? o.state) as string | undefined;
   if (typeof status === "string") {
     const s = status.toLowerCase();

@@ -99,6 +99,15 @@ function extractDirectors(raw: Record<string, unknown>): Array<{ name: string; r
   return directors;
 }
 
+// Names taken from a delivered report survive a registry refresh.
+function keepReportNames(fresh: unknown, previous: unknown): unknown {
+  const prev = (previous && typeof previous === 'object' ? previous : {}) as Record<string, unknown>;
+  if (!fresh || typeof fresh !== 'object' || Array.isArray(fresh)) return fresh;
+  const kept: Record<string, unknown> = {};
+  for (const k of ['name_latin', 'trade_name']) if (prev[k]) kept[k] = prev[k];
+  return { ...kept, ...(fresh as Record<string, unknown>) };
+}
+
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: CORS });
@@ -200,7 +209,7 @@ serve(async (req) => {
               profile.registered_office_address?.postal_code,
               profile.registered_office_address?.country,
             ].filter(Boolean).join(', ') || company.registered_address;
-            updateFields.raw_source_json = profile;
+            updateFields.raw_source_json = keepReportNames(profile, company.raw_source_json);
           }
 
           if (offRes.ok) {
@@ -283,7 +292,7 @@ serve(async (req) => {
         try {
           const infoJson = await infoRes.json();
           // Store raw response for future use
-          updateFields.raw_source_json = infoJson;
+          updateFields.raw_source_json = keepReportNames(infoJson, company.raw_source_json);
 
           const directors = extractDirectors(infoJson);
           if (directors.length > 0) {

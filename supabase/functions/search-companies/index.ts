@@ -155,7 +155,7 @@ async function searchCompaniesHouseUK(
     const { data: upRow } = await sb
       .from('companies')
       .upsert(row, { onConflict: 'icg_code' })
-      .select('id, icg_code, name, reg_no, vat_no, status, country_code, slug, cached_at, legal_form')
+      .select('id, icg_code, name, reg_no, vat_no, status, country_code, slug, cached_at, legal_form, name_latin:raw_source_json->>name_latin')
       .maybeSingle();
 
     if (upRow) upserted.push(upRow);
@@ -305,7 +305,7 @@ Deno.serve(async (req) => {
       const { data: upsertedRow } = await sb
         .from('companies')
         .upsert(row, { onConflict: 'icg_code' })
-        .select('id, icg_code, name, reg_no, vat_no, status, country_code, slug, cached_at, legal_form')
+        .select('id, icg_code, name, reg_no, vat_no, status, country_code, slug, cached_at, legal_form, name_latin:raw_source_json->>name_latin')
         .maybeSingle();
 
       if (upsertedRow) upserted.push(upsertedRow);

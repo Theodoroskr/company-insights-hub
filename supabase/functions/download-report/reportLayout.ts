@@ -1,5 +1,7 @@
 import { PDFDocument, StandardFonts, rgb, type PDFPage, type PDFFont } from 'https://esm.sh/pdf-lib@1.17.1';
 
+import { isFormerOfficer, reportNames } from '../_shared/report-people.ts';
+
 type Any = any;
 const NAVY = rgb(0.063, 0.133, 0.235);
 const CYAN = rgb(0, 0.663, 0.91);
@@ -59,8 +61,14 @@ export function buildSections(raw: Any): Section[] {
   const regNo = clean(g.RegistrationNumber) || clean(arr(c.Identifiers).find((i) => /registration/i.test(i?.Description))?.Number);
   const dates = arr(g.CompanyDates).filter((d) => has(d?.Date));
   const regDate = dates.find((d) => /registration/i.test(d.Description))?.Date;
+  const { latinName, tradeName } = reportNames({ Company: [c] });
+  // Standard PDF fonts cannot print non-Latin scripts: show the Latin name when the registered one would be cut.
+  const original = String(g.Name ?? '').replace(/\s+/g, ' ').trim();
+  const printable = clean(g.Name).length >= original.length * 0.9;
   const overview = kv([
-    ['Company name', g.Name],
+    ['Company name', printable || !latinName ? g.Name : latinName],
+    ['Name in Latin characters', printable ? latinName : ''],
+    ['Trade name', tradeName],
     ['Registration number', regNo],
     ['Status', arr(g.Status).map((s) => s?.Description).filter(has).join(', ')],
     ['Legal form', arr(g.LegalType).map((s) => s?.Description).filter(has).join(', ')],
@@ -74,7 +82,7 @@ export function buildSections(raw: Any): Section[] {
     .map((i) => [clean(i.Description) || 'Identifier', clean(i.Number)] as [string, string]);
   if (overview.length || otherIds.length) out.push({ title: 'Company overview', kv: [...overview, ...otherIds] });
 
-  const names = arr(c.Names).filter((n) => has(n?.Name) && clean(n.Name) !== clean(g.Name));
+  const names = arr(c.Names).filter((n) => has(n?.Name) && clean(n.Name) !== clean(g.Name) && !/trade/i.test(String(n?.Description ?? '')) && isFormerOfficer(n));
   if (names.length) out.push({ title: 'Former names', table: { head: ['Name', 'From', 'To'], widths: [0.6, 0.2, 0.2],
     rows: names.map((n) => [clean(n.Name), fmtDate(n.StartDate), fmtDate(n.EndDate)]) } });
 
@@ -99,15 +107,15 @@ export function buildSections(raw: Any): Section[] {
   }
 
   const admins = arr(c.Administrators).filter((p) => personName(p));
-  if (admins.length) out.push({ title: 'Directors & officers', table: { head: ['Name', 'Role', 'Appointed', 'Ended', 'Status'],
-    widths: [0.34, 0.24, 0.14, 0.14, 0.14],
+  if (admins.length) out.push({ title: 'Directors & officers', table: { head: ['Name', 'Role', 'Appointed', 'Term ends / ended', 'Status'],
+    widths: [0.32, 0.24, 0.13, 0.18, 0.13],
     rows: admins.map((p) => [personName(p), clean(p.Position), fmtDate(p.StartDate), fmtDate(p.EndDate),
-      p.Active === 0 || has(p.EndDate) ? 'Former' : 'Active']) } });
+      isFormerOfficer(p) ? 'Former' : 'Active']) } });
 
   const holders = arr(c.Shareholders).filter((p) => personName(p));
   if (holders.length) out.push({ title: 'Shareholders', table: { head: ['Name', 'Shares', '%', 'Status'], widths: [0.52, 0.18, 0.14, 0.16],
     rows: holders.map((p) => [personName(p), fmtNum(p.IssuedShares), has(p.SharesPercentage) ? `${fmtNum(p.SharesPercentage)}%` : '',
-      p.Active === 0 || has(p.EndDate) ? 'Former' : 'Active']) } });
+      isFormerOfficer(p) ? 'Former' : 'Active']) } });
 
   const mc = arr(c.MortgagesCharges).flatMap((x) => [...arr(x?.Charges), ...arr(x?.Mortgages)]);
   const mcLines = mc.flatMap((x, i) => flatten(x, `Charge ${i + 1}`));

@@ -1,5 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { authorizeOrder } from '../_shared/order-auth.ts';
+import { saveReportNames } from '../_shared/report-people.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -133,6 +134,8 @@ Deno.serve(async (req) => {
       })
       .select()
       .single();
+
+    if (!insertErr) await saveReportNames(supabase, (orderItem as unknown as { company_id?: string }).company_id, reportData);
 
     if (insertErr) {
       console.error('Failed to store report:', insertErr);

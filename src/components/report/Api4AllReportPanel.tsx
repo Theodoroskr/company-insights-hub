@@ -32,6 +32,8 @@ export default function Api4AllReportPanel({ bundle }: { bundle: Record<string, 
   if (!r) return null;
 
   const details: [string, string | undefined][] = [
+    ['Name in Latin characters', r.latinName],
+    ['Trade name', r.tradeName],
     ['Status', r.status],
     ['Legal form', r.legalForm],
     ...r.dates.map((x) => [x.label, d(x.date)] as [string, string]),
@@ -55,7 +57,7 @@ export default function Api4AllReportPanel({ bundle }: { bundle: Record<string, 
         <Card title="Directors & Secretaries" count={r.officers.length}>
           {r.officers.map((o, i) => (
             <Row key={i} main={<>{o.name} <Muted>· {o.roles.join(' / ')}</Muted></>}
-              sub={[o.appointed && `Appointed ${d(o.appointed)}`, o.nationality && `Nationality: ${o.nationality}`, o.address && `Address: ${o.address}`]} />
+              sub={[o.appointed && `Appointed ${d(o.appointed)}`, o.termEnds && `Term ends ${d(o.termEnds)}`, o.nationality && `Nationality: ${o.nationality}`, o.address && `Address: ${o.address}`]} />
           ))}
         </Card>
       )}

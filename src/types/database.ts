@@ -103,6 +103,8 @@ export interface Company {
   registered_address: string | null;
   slug: string | null;
   raw_source_json: Record<string, unknown> | null;
+  /** Name in Latin characters, when a report supplied one (search results only). */
+  name_latin?: string | null;
   directors_json: DirectorEntry[] | null;
   cached_at: string;
   meta_title: string | null;
