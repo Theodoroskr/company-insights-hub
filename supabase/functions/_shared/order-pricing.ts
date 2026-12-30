@@ -1,6 +1,6 @@
 // Prices a whole order on the backend from what was ordered (products, companies,
 // options) — never from amounts the browser sends. Pure: used by place-order and unit tests.
-import { priceCertificateOrder, priceProduct, vatForNet, type CountryPricing, type PricedProduct } from './pricing-core.ts';
+import { getProductSpeeds, priceCertificateOrder, priceProduct, vatForNet, type CountryPricing, type PricedProduct } from './pricing-core.ts';
 import { applyRegionalPricing, isRegionallyAvailable } from './regional-pricing.ts';
 import { EU_VAT_COUNTRIES } from './vat.ts';
 
@@ -63,6 +63,16 @@ export interface QuotedItem {
 
 export interface Quote { items: QuotedItem[]; subtotal: number; vat: number; total: number }
 
+/**
+ * Speed recorded on the order line and sent to the supplier: Urgent when the
+ * customer chose (and paid for) an urgent speed, or when a fresh investigation
+ * is requested (those are always ordered Urgent); otherwise Normal.
+ */
+export function lineSpeed(product: PricedProduct, line: Pick<QuoteLine, 'speedCode' | 'freshInvestigation'>): 'Urgent' | 'Normal' {
+  const chosen = line.speedCode ? getProductSpeeds(product).find((s) => s.code === line.speedCode) : undefined;
+  return line.freshInvestigation || (!!chosen && /urgent/i.test(chosen.code)) ? 'Urgent' : 'Normal';
+}
+
 export function quoteOrder(input: QuoteInput): Quote {
   const rate = input.vatExempt ? 0 : input.pricing.vatRate;
   const items: QuotedItem[] = [];
@@ -90,8 +100,7 @@ export function quoteOrder(input: QuoteInput): Quote {
       id: line.id,
       product_id: product.id,
       company_id: line.companyId,
-      // Fresh investigations are always ordered Urgent; archive copies are instant
-      speed: line.freshInvestigation ? 'Urgent' : 'Normal',
+      speed: lineSpeed(product, line),
       fresh_investigation: line.freshInvestigation,
       unit_price: net,
       vat_amount: lineVat,
@@ -116,7 +125,7 @@ export function quoteOrder(input: QuoteInput): Quote {
         speed: order.urgentDelivery ? 'Urgent' : 'Normal',
         fresh_investigation: false,
         unit_price: net,
-        vat_amount: round2(net * rate),
+        vat_amount: round2((net - c.price) * rate), // no VAT on the registry fee
         screening_addon: false,
         screening_price_eur: 0,
       });

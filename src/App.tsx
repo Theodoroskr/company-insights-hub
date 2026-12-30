@@ -27,6 +27,7 @@ const CartPage = lazy(() => import("./pages/CartPage"));
 const CheckoutDetailsPage = lazy(() => import("./pages/CheckoutDetailsPage"));
 const CheckoutPaymentPage = lazy(() => import("./pages/CheckoutPaymentPage"));
 const CheckoutSuccessPage = lazy(() => import("./pages/CheckoutSuccessPage"));
+const GuestOrderPage = lazy(() => import("./pages/GuestOrderPage"));
 const LoginPage = lazy(() => import("./pages/auth/LoginPage"));
 const RegisterPage = lazy(() => import("./pages/auth/RegisterPage"));
 const ForgotPasswordPage = lazy(() => import("./pages/auth/ForgotPasswordPage"));
@@ -118,6 +119,7 @@ const App = () => (
               <Route path="/checkout/details" element={<CheckoutDetailsPage />} />
               <Route path="/checkout/payment" element={<CheckoutPaymentPage />} />
               <Route path="/checkout/success" element={<CheckoutSuccessPage />} />
+              <Route path="/order/:token" element={<GuestOrderPage />} />
 
               <Route path="/login" element={<LoginPage />} />
               <Route path="/register" element={<RegisterPage />} />

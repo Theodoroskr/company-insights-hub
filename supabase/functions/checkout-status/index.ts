@@ -34,7 +34,7 @@ Deno.serve(async (req) => {
     );
     const { data: order, error } = await supabase
       .from('orders')
-      .select('id, order_ref, status')
+      .select('id, order_ref, status, user_id, access_token')
       .eq('id', orderId)
       .maybeSingle();
     if (error || !order) return json({ error: 'Order not found' }, 404);
@@ -44,6 +44,8 @@ Deno.serve(async (req) => {
       orderStatus: order.status,
       paymentStatus: session.payment_status,
       sessionStatus: session.status,
+      // Guests have no account: the paying browser gets the key of their order page
+      trackToken: order.user_id ? null : order.access_token,
     });
   } catch (err) {
     console.error('checkout-status error:', err);

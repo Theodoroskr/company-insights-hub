@@ -46,8 +46,24 @@ describe('server-side order pricing', () => {
     ] }] });
     // 40 + 70 certificates, 2 x 40 service, 100 apostille, 2 x 20 urgent, 25 courier
     expect(q.subtotal).toBe(355);
-    expect(q.vat).toBe(67.45);
+    // VAT on everything except the 40 + 70 registry fees: 245 x 19%
+    expect(q.vat).toBe(46.55);
     expect(q.items).toHaveLength(2);
+  });
+  it('charges the same for a certificate from a company page and from the Certificates page', () => {
+    const cert = product({ slug: 'certificate_incorporation', base_price: 40, service_fee: 40, vat_on_full_price: false, vat_on_fee_only: true, available_speeds: [], screening_enabled: false });
+    const fromCompanyPage = quote([line({ product: cert, speedCode: null })]);
+    const fromCertificatesPage = quote([], { certificateOrders: [{ urgentDelivery: false, courierDelivery: false, certificates: [
+      { id: 'a', slug: 'certificate_incorporation', price: 40, apostille: false, productId: null },
+    ] }] });
+    expect(fromCompanyPage).toMatchObject({ subtotal: 80, vat: 7.6, total: 87.6 });
+    expect(fromCertificatesPage).toMatchObject({ subtotal: 80, vat: 7.6, total: 87.6 });
+    expect(fromCertificatesPage.items[0]).toMatchObject({ unit_price: 80, vat_amount: 7.6 });
+  });
+  it('records a paid Urgent speed as Urgent and a Normal archive copy as Normal', () => {
+    expect(quote([line({ speedCode: 'Urgent', freshInvestigation: false })]).items[0].speed).toBe('Urgent');
+    expect(quote([line({ speedCode: 'Normal', freshInvestigation: false })]).items[0].speed).toBe('Normal');
+    expect(quote([line({ speedCode: 'Normal', freshInvestigation: true })]).items[0].speed).toBe('Urgent');
   });
   it('adds credit bundles without VAT', () => {
     expect(quote([], { bundles: [{ tier: 'starter', pay: 250 }] })).toMatchObject({ subtotal: 250, vat: 0, total: 250 });

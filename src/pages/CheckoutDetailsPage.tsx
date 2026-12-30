@@ -648,7 +648,9 @@ export default function CheckoutDetailsPage() {
 
             {/* Delivery note */}
             <p className="text-sm italic mb-4" style={{ color: 'var(--text-muted)' }}>
-              Your report will be delivered to the email address above. Download link valid for 30 days from delivery.
+              {session
+                ? 'Your report will be available in your account under Orders as soon as it is ready. Downloads stay available for 30 days from delivery.'
+                : 'After payment you get a private order page where you can follow your order and download your report. Downloads stay available for 30 days from delivery.'}
             </p>
 
             {session && (

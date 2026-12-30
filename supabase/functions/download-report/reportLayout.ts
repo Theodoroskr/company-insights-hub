@@ -53,7 +53,146 @@ export function flatten(v: unknown, prefix = ''): [string, string][] {
   return s ? [[prefix || 'Value', s]] : [];
 }
 
+// ---- UK company reports (Companies House bundle saved by fulfill-uk-report) ----
+
+const UK_COMPANY_TYPES: Record<string, string> = {
+  ltd: 'Private limited company', plc: 'Public limited company', llp: 'Limited liability partnership',
+  'private-unlimited': 'Private unlimited company', 'private-limited-guarant-nsc': 'Private company limited by guarantee without share capital',
+  'private-limited-guarant-nsc-limited-exemption': 'Private company limited by guarantee without share capital (exempt from using "Limited")',
+  'limited-partnership': 'Limited partnership', 'oversea-company': 'Overseas company', 'registered-overseas-entity': 'Registered overseas entity',
+  'charitable-incorporated-organisation': 'Charitable incorporated organisation', 'community-interest-company': 'Community interest company',
+  'scottish-partnership': 'Scottish qualifying partnership', 'royal-charter': 'Royal charter company', 'uk-establishment': 'UK establishment',
+};
+const UK_JURISDICTIONS: Record<string, string> = {
+  'england-wales': 'England and Wales', wales: 'Wales', scotland: 'Scotland', 'northern-ireland': 'Northern Ireland',
+  'united-kingdom': 'United Kingdom', 'european-union': 'European Union', 'non-eu': 'Outside the European Union',
+};
+const UK_ACCOUNT_TYPES: Record<string, string> = {
+  'total-exemption-full': 'Total exemption (full accounts)', 'total-exemption-small': 'Total exemption (small company)',
+  'micro-entity': 'Micro-entity accounts', 'unaudited-abridged': 'Unaudited abridged accounts', 'audit-exemption-subsidiary': 'Audit exemption (subsidiary)',
+  'audited-abridged': 'Audited abridged accounts', small: 'Small company accounts', medium: 'Medium company accounts',
+  full: 'Full accounts', group: 'Group accounts', dormant: 'Dormant company accounts', null: 'No accounts type available',
+};
+
+/** Registry codes such as "corporate-secretary" as plain words. */
+export function ukLabel(v: unknown): string {
+  const s = clean(v);
+  if (!s) return '';
+  return humanize(s.replace(/(\d+)-to-(\d+)-percent/g, '$1% to $2%').replace(/(\d+)-percent/g, '$1%'))
+    .replace(/\bpsc\b/gi, 'PSC').replace(/\bllp\b/gi, 'LLP').replace(/\buk\b/gi, 'UK');
+}
+const ukAddress = (a: Any) => [a?.care_of, a?.po_box, a?.premises, a?.address_line_1, a?.address_line_2, a?.locality, a?.region, a?.postal_code, a?.country]
+  .filter(has).map(clean).join(', ');
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const ukBorn = (d: Any) => (d?.year ? [MONTHS[Number(d.month) - 1], d.year].filter(has).join(' ') : '');
+const natRes = (nat: unknown, res: unknown) => [clean(nat), has(res) ? `(resident in ${clean(res)})` : ''].filter(Boolean).join(' ');
+const yesNo = (v: unknown) => (v === true ? 'Yes' : v === false ? 'No' : '');
+
+/** One readable line per filing, e.g. "Accounts — Total exemption (full accounts), made up to 31/12/2025". */
+export function ukFilingText(f: Any): string {
+  const v = f?.description_values ?? {};
+  const d = clean(f?.description);
+  if (!d || d === 'legacy' || d === 'miscellaneous') return clean(v.description) || ukLabel(f?.category) || clean(f?.type);
+  let text: string;
+  const accounts = d.match(/^accounts-with-accounts-type-(.+)$/);
+  if (accounts) text = `Accounts — ${UK_ACCOUNT_TYPES[accounts[1]] ?? ukLabel(accounts[1])}`;
+  else text = ukLabel(d.replace(/-with-name(-termination-date|-change-date|-date|-appointment-date)?$/, '').replace(/-company\b/g, ''));
+  const extras = [
+    has(v.officer_name) ? clean(v.officer_name) : '',
+    has(v.psc_name) ? clean(v.psc_name) : '',
+    has(v.made_up_date) ? `made up to ${fmtDate(v.made_up_date)}` : '',
+    has(v.appointment_date) ? `appointed ${fmtDate(v.appointment_date)}` : '',
+    has(v.termination_date) ? `ended ${fmtDate(v.termination_date)}` : '',
+    has(v.change_date) ? `effective ${fmtDate(v.change_date)}` : '',
+    has(v.charge_number) ? `charge ${clean(v.charge_number)}` : '',
+  ].filter(Boolean);
+  return extras.length ? `${text}, ${extras.join(', ')}` : text;
+}
+
+export function isUkBundle(raw: Any): boolean {
+  return raw?.source === 'companies-house-uk' && !!raw?.company && typeof raw.company === 'object';
+}
+
+export function buildUkSections(raw: Any): Section[] {
+  const c = raw.company ?? {};
+  const out: Section[] = [];
+  const kv = (pairs: [string, unknown][]) => pairs.map(([k, v]) => [k, clean(v)] as [string, string]).filter(([, v]) => v);
+  const type = clean(c.type);
+
+  const overview = kv([
+    ['Company name', c.company_name],
+    ['Company number', c.company_number],
+    ['Status', [ukLabel(c.company_status), ukLabel(c.company_status_detail)].filter(Boolean).join(' — ')],
+    ['Company type', UK_COMPANY_TYPES[type] ?? ukLabel(type)],
+    ['Jurisdiction', UK_JURISDICTIONS[clean(c.jurisdiction)] ?? ukLabel(c.jurisdiction)],
+    ['Incorporated on', fmtDate(c.date_of_creation)],
+    ['Dissolved on', fmtDate(c.date_of_cessation)],
+    ['Registered office', ukAddress(c.registered_office_address)],
+    ['Registered office in dispute', c.registered_office_is_in_dispute === true ? 'Yes' : ''],
+    ['Nature of business (SIC codes)', arr(c.sic_codes).map(clean).filter(Boolean).join(', ')],
+    ['Registered charges', yesNo(c.has_charges)],
+    ['Insolvency history', yesNo(c.has_insolvency_history)],
+    ['Report generated', fmtDate(raw.generated_at)],
+  ]);
+  if (overview.length) out.push({ title: 'Company overview', kv: overview });
+
+  const former = arr(c.previous_company_names).filter((n) => has(n?.name));
+  if (former.length) out.push({ title: 'Former names', table: { head: ['Name', 'From', 'To'], widths: [0.6, 0.2, 0.2],
+    rows: former.map((n) => [clean(n.name), fmtDate(n.effective_from), fmtDate(n.ceased_on)]) } });
+
+  const acc = c.accounts ?? {};
+  const cs = c.confirmation_statement ?? {};
+  const lastType = clean(acc.last_accounts?.type);
+  const filingStatus = kv([
+    ['Last accounts made up to', fmtDate(acc.last_accounts?.made_up_to)],
+    ['Last accounts type', lastType ? UK_ACCOUNT_TYPES[lastType] ?? ukLabel(lastType) : ''],
+    ['Next accounts made up to', fmtDate(acc.next_made_up_to ?? acc.next_accounts?.period_end_on)],
+    ['Next accounts due by', fmtDate(acc.next_due ?? acc.next_accounts?.due_on)],
+    ['Accounts overdue', yesNo(acc.overdue)],
+    ['Last confirmation statement dated', fmtDate(cs.last_made_up_to)],
+    ['Confirmation statement due by', fmtDate(cs.next_due)],
+    ['Confirmation statement overdue', yesNo(cs.overdue)],
+  ]);
+  if (filingStatus.length) out.push({ title: 'Accounts & confirmation statement', kv: filingStatus });
+
+  const officers = arr(raw.officers).filter((o) => has(o?.name));
+  // Current officers first, then former ones
+  officers.sort((a, b) => Number(has(a.resigned_on)) - Number(has(b.resigned_on)));
+  if (officers.length) out.push({ title: 'Directors & officers', table: {
+    head: ['Name', 'Role', 'Appointed', 'Resigned', 'Nationality', 'Born'], widths: [0.25, 0.14, 0.13, 0.13, 0.21, 0.14],
+    rows: officers.map((o) => [clean(o.name), ukLabel(o.officer_role), fmtDate(o.appointed_on), fmtDate(o.resigned_on),
+      natRes(o.nationality, o.country_of_residence), ukBorn(o.date_of_birth)]) },
+    note: 'Dates of birth are shown as month and year, as published by Companies House.' });
+
+  const psc = arr(raw.psc).filter((p) => has(p?.name) || has(p?.kind));
+  if (psc.length) out.push({ title: 'Persons with significant control', table: {
+    head: ['Name', 'Nature of control', 'Notified', 'Ceased', 'Nationality'], widths: [0.22, 0.31, 0.13, 0.13, 0.21],
+    rows: psc.map((p) => [clean(p.name) || ukLabel(p.kind), arr(p.natures_of_control).map(ukLabel).filter(Boolean).join('; '),
+      fmtDate(p.notified_on), fmtDate(p.ceased_on),
+      natRes(p.nationality, clean(p.country_of_residence) || p.identification?.country_registered)]) } });
+  else if (raw.psc !== undefined) out.push({ title: 'Persons with significant control', note: 'No persons with significant control are recorded at Companies House for this company.' });
+
+  const charges = arr(raw.charges);
+  if (charges.length) out.push({ title: 'Charges', table: {
+    head: ['Charge', 'Status', 'Created', 'Satisfied', 'Persons entitled'], widths: [0.28, 0.13, 0.13, 0.13, 0.33],
+    rows: charges.map((ch) => [clean(ch.classification?.description) || clean(ch.charge_code) || `Charge ${clean(ch.charge_number)}`,
+      ukLabel(ch.status), fmtDate(ch.created_on), fmtDate(ch.satisfied_on), arr(ch.persons_entitled).map((x) => clean(x?.name)).filter(Boolean).join('; ')]) } });
+  else if (raw.charges !== undefined) out.push({ title: 'Charges', note: 'No charges are registered against this company.' });
+
+  const filings = arr(raw.filings).filter((f) => has(f?.date));
+  if (filings.length) {
+    const total = Number(raw.filings_total) || filings.length;
+    out.push({ title: 'Filing history', table: { head: ['Date', 'Form', 'Filing'], widths: [0.14, 0.12, 0.74],
+      rows: filings.map((f) => [fmtDate(f.date), clean(f.type), ukFilingText(f)]) },
+      note: total > filings.length ? `Showing the ${filings.length} most recent of ${total} filings.` : undefined });
+  }
+
+  out.push({ title: 'Source', note: 'Data in this report is taken from the UK register of companies kept by Companies House, as held on the date the report was generated.' });
+  return out;
+}
+
 export function buildSections(raw: Any, canPrint: (v: unknown) => boolean = asciiOnly): Section[] {
+  if (isUkBundle(raw)) return buildUkSections(raw);
   const c = unwrapCompany(raw);
   const g = arr(c.GeneralInfo)[0] ?? {};
   const out: Section[] = [];

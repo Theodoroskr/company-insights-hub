@@ -608,7 +608,7 @@ export default function CertificatesPage() {
                         <span>€{subtotal.toFixed(2)}</span>
                       </div>
                       <div className="flex justify-between text-sm" style={{ color: 'var(--text-muted)' }}>
-                        <span>VAT (19%)</span>
+                        <span>VAT (19% on service fees, not on registry fees)</span>
                         <span>+€{vat.toFixed(2)}</span>
                       </div>
                       <div className="flex justify-between items-baseline pt-2">

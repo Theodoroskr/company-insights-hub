@@ -110,7 +110,9 @@ export function priceCertificateOrder(order: CertificateOrderInput, pricing: Cou
   const urgent = order.urgentDelivery ? pricing.urgentDeliveryPerCert * count : 0;
   const courier = order.courierDelivery ? pricing.courierDelivery : 0;
   const subtotal = round2(certificates + serviceDelivery + apostille + urgent + courier);
-  const vat = round2(subtotal * pricing.vatRate);
+  // The registry's own fee is passed on at cost and carries no VAT (same rule as the
+  // certificate products' vat_on_fee_only); VAT applies to our fees and extras only.
+  const vat = round2((subtotal - certificates) * pricing.vatRate);
   return { certificates, serviceDelivery, apostille, urgent, courier, subtotal, vat, total: round2(subtotal + vat) };
 }
 

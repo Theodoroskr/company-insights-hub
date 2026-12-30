@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { useQuery } from '@tanstack/react-query';
-import { CheckCircle, CreditCard, Sparkles, Mail, ClipboardList, Calendar, Zap, Clock, User as UserIcon, XCircle } from 'lucide-react';
+import { CheckCircle, CreditCard, Sparkles, Download, Receipt, ClipboardList, Calendar, Zap, Clock, User as UserIcon, XCircle } from 'lucide-react';
 import PageLayout from '../components/layout/PageLayout';
 import { useTenant } from '../lib/tenant';
 import { useCart } from '../contexts/CartContext';
@@ -26,6 +26,7 @@ interface CheckoutStatus {
   orderStatus: string;
   paymentStatus: string;
   sessionStatus: string;
+  trackToken?: string | null;
 }
 
 const eur = (n: number) => `€${n.toFixed(2)}`;
@@ -70,8 +71,10 @@ export default function CheckoutSuccessPage() {
     if (sessionId && confirmed) clearCart();
   }, [sessionId, confirmed, clearCart]);
 
+  // Guests (no account) follow and download their order on a private order page
+  const trackPath = payment?.trackToken ? `/order/${payment.trackToken}` : '/account/orders';
+  const isGuest = !!payment?.trackToken;
   const orderRef = payment?.orderRef ?? data?.orderRef ?? `ICG-${new Date().getFullYear()}-XXXX`;
-  const email = data?.email ?? 'your email';
   const slaHours = data?.slaHours ?? 24;
   const isInstant = data?.isInstant ?? false;
   const productNames = data?.productNames ?? [];
@@ -129,8 +132,8 @@ export default function CheckoutSuccessPage() {
                   </span>
                 </div>
                 <div className="flex gap-3">
-                  <Mail className="w-4 h-4 shrink-0" aria-hidden />
-                  <span style={{ color: 'var(--text-body)' }}>Receipt sent to <strong>{email}</strong></span>
+                  <Receipt className="w-4 h-4 shrink-0" aria-hidden />
+                  <span style={{ color: 'var(--text-body)' }}>This purchase is listed in your account under <strong>Billing</strong></span>
                 </div>
               </>
             ) : (
@@ -150,12 +153,16 @@ export default function CheckoutSuccessPage() {
                   </div>
                 )}
                 <div className="flex gap-3">
-                  <Mail className="w-4 h-4 shrink-0" aria-hidden />
-                  <span style={{ color: 'var(--text-body)' }}>Your report will be delivered to <strong>{email}</strong></span>
+                  <Download className="w-4 h-4 shrink-0" aria-hidden />
+                  <span style={{ color: 'var(--text-body)' }}>
+                    {isGuest
+                      ? <>Your report appears on <Link to={trackPath} className="font-semibold underline" style={{ color: 'var(--brand-accent)' }}>your order page</Link> as soon as it is ready. Save that link — it is how you return to your order without an account.</>
+                      : <>Your report appears in your account under <strong>Orders</strong> as soon as it is ready</>}
+                  </span>
                 </div>
                 <div className="flex gap-3">
                   <Calendar className="w-4 h-4 shrink-0" aria-hidden />
-                  <span style={{ color: 'var(--text-body)' }}>Download link valid for <strong>30 days</strong> from delivery</span>
+                  <span style={{ color: 'var(--text-body)' }}>Downloads stay available for <strong>30 days</strong> from delivery</span>
                 </div>
                 <div className="flex gap-3">
                   {isInstant ? <Zap className="w-4 h-4 shrink-0" aria-hidden /> : <Clock className="w-4 h-4 shrink-0" aria-hidden />}
@@ -195,7 +202,7 @@ export default function CheckoutSuccessPage() {
               </>
             ) : (
               <>
-                <Link to="/account/orders" className="px-5 py-2.5 rounded text-sm font-semibold text-white transition-all active:scale-95" style={{ backgroundColor: 'var(--brand-accent)', borderRadius: '6px' }}>Track my order →</Link>
+                <Link to={trackPath} className="px-5 py-2.5 rounded text-sm font-semibold text-white transition-all active:scale-95" style={{ backgroundColor: 'var(--brand-accent)', borderRadius: '6px' }}>Track my order →</Link>
                 <Link to="/" className="px-5 py-2.5 rounded text-sm font-medium border transition-all active:scale-95" style={{ borderColor: 'var(--bg-border)', color: 'var(--text-body)', backgroundColor: '#fff' }}>Order another report</Link>
               </>
             )

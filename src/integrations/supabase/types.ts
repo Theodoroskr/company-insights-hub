@@ -779,6 +779,7 @@ export type Database = {
       }
       orders: {
         Row: {
+          access_token: string
           bundle_tiers: string[]
           created_at: string | null
           currency: string | null
@@ -804,6 +805,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          access_token?: string
           bundle_tiers?: string[]
           created_at?: string | null
           currency?: string | null
@@ -828,6 +830,7 @@ export type Database = {
           vat_amount?: number | null
         }
         Update: {
+          access_token?: string
           bundle_tiers?: string[]
           created_at?: string | null
           currency?: string | null
