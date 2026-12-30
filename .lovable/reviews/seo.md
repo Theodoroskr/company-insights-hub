@@ -1,11 +1,11 @@
 # SEO findings
 
-2 findings are failing. These stored results are stale (last scanned 26 September 2026); current code and setup must be checked before applying fixes.
+1 finding remains open. The stale contact-details finding was checked against the current code and running app and marked fixed. Google Search Console is connected; verification and sitemap submission are in progress.
 
 | Finding | Level | State |
 | --- | --- | --- |
-| Replace placeholder business contact details | low | failing |
 | Google Search Console isn't fully set up | mid | failing |
+| Replace placeholder business contact details | low | fixed |
 | Content is descriptive and well-structured | mid | passing |
 | Structured data is correctly implemented | low | passing |
 | Home page is reachable | low | passing |
@@ -13,3 +13,11 @@
 | Search engines see your fully-rendered pages | low | passing |
 | Crawler rules look good | low | passing |
 | Page basics are set | low | passing |
+
+## Checks completed
+
+- Contact: approved Cyprus and Middle East phone numbers and office details appear; no placeholder email or phone number remains.
+- Homepage: the coverage strip derives jurisdiction, registry and by-request counts from the country directory. Invented report-delivery and business-client counts are absent.
+- Related public contact surfaces: footer, About and tenant content were checked for the reported placeholder email and number; no matches were found.
+- Google verification: added the account's verification tag to the root HTML; publishing requested.
+- Live sitemap: valid XML with 10 URLs on the published origin.
