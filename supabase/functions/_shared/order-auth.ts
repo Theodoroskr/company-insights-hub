@@ -1,11 +1,11 @@
 // Shared caller authorization for order-related edge functions.
 // Allowed: backend/service-role calls, staff with edit rights on the given
-// section, the signed-in order owner, or (guest checkout) an anonymous caller
-// for a guest order created in the last 30 minutes.
+// section, the signed-in order owner, or (guest checkout) a caller who presents
+// the guest order's private access key. Knowing an order id proves nothing.
 // deno-lint-ignore-file no-explicit-any
 
 const PAID = ["paid", "processing", "completed", "fulfilled"];
-const GUEST_WINDOW_MS = 30 * 60 * 1000;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type OrderAuth =
   | { ok: true; service: boolean; staff: boolean; userId: string | null }
@@ -37,13 +37,13 @@ export async function authorizeOrder(
   req: Request,
   admin: any,
   orderId: string | null | undefined,
-  opts: { requirePaid?: boolean; requirePending?: boolean; section?: string } = {},
+  opts: { requirePaid?: boolean; requirePending?: boolean; section?: string; guestToken?: unknown } = {},
 ): Promise<OrderAuth> {
   if (isServiceCall(req)) return { ok: true, service: true, staff: false, userId: null };
   if (!orderId) return { ok: false, status: 404, error: "Order not found" };
 
   const { data: order } = await admin
-    .from("orders").select("id, user_id, status, created_at").eq("id", orderId).maybeSingle();
+    .from("orders").select("id, user_id, status, access_token").eq("id", orderId).maybeSingle();
   if (!order) return { ok: false, status: 404, error: "Order not found" };
 
   const uid = await getCallerUser(req, admin);
@@ -54,8 +54,8 @@ export async function authorizeOrder(
   let owner = false;
   if (uid) owner = order.user_id === uid;
   else if (!order.user_id) {
-    const age = Date.now() - new Date(order.created_at).getTime();
-    owner = age >= 0 && age < GUEST_WINDOW_MS;
+    const token = typeof opts.guestToken === "string" && UUID_RE.test(opts.guestToken) ? opts.guestToken.toLowerCase() : "";
+    owner = !!token && !!order.access_token && token === String(order.access_token).toLowerCase();
   }
   if (!owner) return { ok: false, status: uid ? 403 : 401, error: uid ? "Forbidden" : "Unauthorized" };
 
@@ -66,4 +66,28 @@ export async function authorizeOrder(
     return { ok: false, status: 409, error: "Order already processed" };
   }
   return { ok: true, service: false, staff: false, userId: uid };
+}
+
+const DELIVERED = ["completed", "fulfilled", "delivered"];
+const SCREEN_ONLY = ["company-aml-screening", "aml-screening-with-directors"];
+const ACCESS_DAYS = 30;
+
+/** True when the user holds a delivered report for one of these companies whose access window is still open. */
+export async function hasReportAccess(admin: any, userId: string, companyIds: string[]): Promise<boolean> {
+  if (!userId || !companyIds.length) return false;
+  const { data } = await admin
+    .from("order_items")
+    .select("created_at, products:product_id(slug), orders!inner(user_id), generated_reports(download_expires_at)")
+    .in("company_id", companyIds)
+    .eq("orders.user_id", userId)
+    .in("fulfillment_status", DELIVERED);
+  const now = Date.now();
+  return (data ?? []).some((row: any) => {
+    if (SCREEN_ONLY.includes(row.products?.slug ?? "")) return false;
+    const expiries = (row.generated_reports ?? []).map((r: any) => r.download_expires_at).filter(Boolean).sort();
+    const until = expiries.length
+      ? new Date(expiries[expiries.length - 1]).getTime()
+      : new Date(row.created_at).getTime() + ACCESS_DAYS * 86400000;
+    return until > now;
+  });
 }

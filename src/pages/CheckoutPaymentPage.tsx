@@ -56,7 +56,7 @@ export default function CheckoutPaymentPage() {
   const [details, setDetails] = useState<Record<string, unknown> | null>(null);
   const [isPlacing, setIsPlacing] = useState(false);
   const [cardError, setCardError] = useState('');
-  const [cardOrder, setCardOrder] = useState<{ orderId: string; orderRef: string } | null>(null);
+  const [cardOrder, setCardOrder] = useState<{ orderId: string; orderRef: string; accessToken?: string } | null>(null);
   const billing = useBilling();
   const [method, setMethod] = useState<'card' | 'wallet' | 'invoice'>('card');
   const [po, setPo] = useState('');
@@ -160,7 +160,11 @@ export default function CheckoutPaymentPage() {
         // The order stays pending. The signed payment webhook settles it and
         // grants any credit bundles only after confirmed payment.
         sessionStorage.setItem('checkout_success', JSON.stringify({ ...successData, paymentPending: true }));
-        setCardOrder({ orderId: orderData.id, orderRef });
+        // Guests have no account: this private key is what proves the order is theirs.
+        const accessToken = typeof placed.access_token === 'string' ? placed.access_token : undefined;
+        if (accessToken) sessionStorage.setItem('checkout_guest_token', accessToken);
+        else sessionStorage.removeItem('checkout_guest_token');
+        setCardOrder({ orderId: orderData.id, orderRef, accessToken });
         return;
       }
 
@@ -298,6 +302,7 @@ export default function CheckoutPaymentPage() {
                 </p>
                 <StripeEmbeddedCheckout
                   orderId={cardOrder.orderId}
+                  accessToken={cardOrder.accessToken}
                   returnUrl={`${window.location.origin}/checkout/success?session_id={CHECKOUT_SESSION_ID}`}
                 />
               </div>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { Sparkles, Loader2, ArrowRight } from 'lucide-react';
 import PageLayout from '../components/layout/PageLayout';
@@ -28,6 +28,15 @@ export default function ReportAdvisorPage() {
   const [error, setError] = useState<string | null>(null);
   const [rec, setRec] = useState<Rec | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  const location = useLocation();
+  const returnTo = encodeURIComponent(location.pathname + location.search);
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => setSignedIn(!!data.session));
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => setSignedIn(!!session));
+    return () => sub.subscription.unsubscribe();
+  }, []);
 
   useEffect(() => {
     supabase.from('products').select('*').eq('is_active', true).then(({ data }) => setProducts((data as unknown as Product[]) ?? []));
@@ -91,7 +100,15 @@ export default function ReportAdvisorPage() {
               placeholder="e.g. Onboarding a new supplier, need to confirm directors, shareholders and check for sanctions."
               className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-foreground" />
           </label>
-          <button type="submit" disabled={loading || needs.trim().length < 5}
+          {signedIn === false && (
+            <p className="text-sm text-muted-foreground">
+              The advisor is available to signed-in customers.{' '}
+              <Link className="font-medium text-primary hover:underline" to={`/login?returnTo=${returnTo}`}>Sign in</Link>
+              {' '}or{' '}
+              <Link className="font-medium text-primary hover:underline" to={`/register?returnTo=${returnTo}`}>create a free account</Link>.
+            </p>
+          )}
+          <button type="submit" disabled={loading || !signedIn || needs.trim().length < 5}
             className="inline-flex items-center gap-2 rounded-md bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50">
             {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
             {loading ? 'Finding the best match…' : 'Get recommendation'}

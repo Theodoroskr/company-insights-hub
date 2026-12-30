@@ -1,6 +1,7 @@
 // Recommends the most suitable report / KYB package for a buyer's needs using Lovable AI.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { createResponsesCall } from "../_shared/responses.ts";
+import { getCallerUser } from "../_shared/order-auth.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -34,6 +35,8 @@ Deno.serve(async (req) => {
     if (!apiKey) return json({ error: "AI is not configured." }, 500);
 
     const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    // The advisor uses paid AI, so it only answers signed-in customers.
+    if (!(await getCallerUser(req, sb))) return json({ error: "Please sign in to use the report advisor." }, 401);
     const { data, error } = await sb
       .from("products")
       .select("slug,name,type,description,base_price,service_fee,is_instant,delivery_sla_hours,country_scope,allowed_countries,what_is_included")

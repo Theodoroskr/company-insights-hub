@@ -1,4 +1,5 @@
 import React, { ReactNode } from 'react';
+import { Lock } from 'lucide-react';
 
 interface GatedContentProps {
   isUnlocked: boolean;
@@ -21,16 +22,11 @@ export default function GatedContent({
 
   return (
     <div className="relative rounded-lg" style={{ minHeight: ctaLabel ? '180px' : '120px' }}>
-      {/* Blurred content behind the overlay */}
-      <div
-        style={{
-          filter: 'blur(5px)',
-          pointerEvents: 'none',
-          userSelect: 'none',
-        }}
-        aria-hidden="true"
-      >
-        {children}
+      {/* Locked: the real content is never put on the page, only neutral placeholder lines */}
+      <div className="space-y-3 py-2" style={{ filter: 'blur(4px)', pointerEvents: 'none', userSelect: 'none' }} aria-hidden="true">
+        {['85%', '70%', '92%', '60%', '78%'].map((width, i) => (
+          <div key={i} className="h-3 rounded" style={{ width, backgroundColor: 'var(--bg-border)' }} />
+        ))}
       </div>
 
       {/* Lock overlay */}
@@ -38,9 +34,7 @@ export default function GatedContent({
         className="absolute inset-0 flex flex-col items-center justify-center gap-2 rounded-lg"
         style={{ backgroundColor: 'rgba(248, 250, 252, 0.9)' }}
       >
-        <span className="text-2xl" role="img" aria-label="locked">
-          🔒
-        </span>
+        <Lock className="w-6 h-6" style={{ color: 'var(--text-muted)' }} aria-label="Locked" />
         <p
           className="text-sm font-medium text-center max-w-xs px-4 leading-snug"
           style={{ color: 'var(--text-subheading)' }}

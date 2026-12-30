@@ -6,9 +6,11 @@ import { getStripe, getStripeEnvironment } from '@/lib/stripe';
 interface StripeEmbeddedCheckoutProps {
   orderId: string;
   returnUrl: string;
+  /** Guest orders only: the private key returned when the order was placed. */
+  accessToken?: string;
 }
 
-export function StripeEmbeddedCheckout({ orderId, returnUrl }: StripeEmbeddedCheckoutProps) {
+export function StripeEmbeddedCheckout({ orderId, returnUrl, accessToken }: StripeEmbeddedCheckoutProps) {
   const [errorMessage, setErrorMessage] = useState('');
   const [retryAttempt, setRetryAttempt] = useState(0);
   const stripePromise = useMemo(() => {
@@ -27,6 +29,7 @@ export function StripeEmbeddedCheckout({ orderId, returnUrl }: StripeEmbeddedChe
           order_id: orderId,
           return_url: returnUrl,
           environment: getStripeEnvironment(),
+          ...(accessToken ? { access_token: accessToken } : {}),
         },
       });
       if (error) throw error;
@@ -37,7 +40,7 @@ export function StripeEmbeddedCheckout({ orderId, returnUrl }: StripeEmbeddedChe
       setErrorMessage(message);
       throw error;
     }
-  }, [orderId, returnUrl]);
+  }, [orderId, returnUrl, accessToken]);
 
   const options = useMemo(() => ({ fetchClientSecret }), [fetchClientSecret]);
 

@@ -1,7 +1,7 @@
 // Companies House UK proxy
 // Docs: https://developer-specs.company-information.service.gov.uk/
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { getCallerUser, isServiceCall } from "../_shared/order-auth.ts";
+import { getCallerUser, hasReportAccess, isServiceCall } from "../_shared/order-auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -14,6 +14,23 @@ const CH_BASE = "https://api.company-information.service.gov.uk";
 const CACHE_TTL_HOURS = 24;
 // Public callers may only look up companies already listed on the site.
 const PUBLIC_ACTIONS = new Set(["officers", "filing-history", "charges", "psc"]);
+
+// Visitors who have not bought a report get record counts only. Corporate owners keep
+// their name and registration so the public "corporate parent" link still works.
+function withoutDetails(action: string, data: any): unknown {
+  if (action === "psc") {
+    const items = (data?.items ?? [])
+      .filter((p: any) => /corporate|legal-person/.test(String(p?.kind ?? "")) && !p?.ceased_on)
+      .map((p: any) => ({
+        kind: p.kind, name: p.name, natures_of_control: p.natures_of_control,
+        identification: p.identification
+          ? { registration_number: p.identification.registration_number, country_registered: p.identification.country_registered, place_registered: p.identification.place_registered }
+          : undefined,
+      }));
+    return { items, total_results: data?.total_results ?? data?.active_count ?? (data?.items ?? []).length };
+  }
+  return { items: [], total_count: data?.total_count ?? (data?.items ?? []).length };
+}
 const FILING_CATEGORIES = new Set(["accounts", "confirmation-statement", "officers", "incorporation", "address", "capital", "mortgage", "annual-return"]);
 const RESPONSE_TTL_MS = 60 * 60 * 1000;
 const responseCache = new Map<string, { at: number; data: unknown }>();
@@ -62,11 +79,14 @@ Deno.serve(async (req) => {
     // Access: open-ended search and live profile fetches are backend/staff only.
     // Everyone else may only read records for UK companies already on the site.
     let privileged = isServiceCall(req);
+    let entitled = privileged;
+    let uid: string | null = null;
     if (!privileged) {
-      const uid = await getCallerUser(req, supabase);
+      uid = await getCallerUser(req, supabase);
       if (uid) {
         const { data: staff } = await supabase.rpc("is_staff", { _user_id: uid });
         privileged = staff === true;
+        entitled = privileged;
       }
     }
     if (!privileged) {
@@ -76,9 +96,10 @@ Deno.serve(async (req) => {
         });
       }
       const num = String(companyNumber ?? "").toUpperCase();
-      const { data: known } = await supabase
+      const { data: knownRows } = await supabase
         .from("companies").select("id").eq("country_code", "GB")
-        .or(`reg_no.eq.${num},icg_code.eq.GB:${num}`).limit(1).maybeSingle();
+        .or(`reg_no.eq.${num},icg_code.eq.GB:${num}`).limit(10);
+      const known = (knownRows ?? [])[0];
       if (!known) {
         return new Response(JSON.stringify({ success: false, error: "Company not found" }), {
           headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 404,
@@ -86,11 +107,20 @@ Deno.serve(async (req) => {
       }
     }
 
+    if (!privileged && uid) {
+      const num = String(companyNumber ?? "").toUpperCase();
+      const { data: rows } = await supabase
+        .from("companies").select("id").eq("country_code", "GB")
+        .or(`reg_no.eq.${num},icg_code.eq.GB:${num}`).limit(10);
+      entitled = await hasReportAccess(supabase, uid, (rows ?? []).map((r: { id: string }) => r.id));
+    }
+    const shape = (d: unknown) => (entitled ? d : withoutDetails(String(action), d));
+
     // Short-lived cache so repeat page views don't hit the registry again.
     const cacheKey = `${action}|${String(companyNumber ?? "").toUpperCase()}|${perPage}|${start}|${category ?? ""}`;
     const hit = action !== "search" && action !== "profile" ? responseCache.get(cacheKey) : undefined;
     if (hit && Date.now() - hit.at < RESPONSE_TTL_MS) {
-      return new Response(JSON.stringify({ success: true, data: hit.data }), {
+      return new Response(JSON.stringify({ success: true, data: shape(hit.data) }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 200,
       });
     }
@@ -204,7 +234,7 @@ Deno.serve(async (req) => {
       if (responseCache.size > 500) responseCache.clear();
       responseCache.set(cacheKey, { at: Date.now(), data });
     }
-    return new Response(JSON.stringify({ success: true, data }), {
+    return new Response(JSON.stringify({ success: true, data: shape(data) }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
       status: 200,
     });

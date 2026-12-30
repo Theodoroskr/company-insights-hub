@@ -302,7 +302,7 @@ export default function UKCompanySections({
 
         {filingsLoading ? (
           <p className="text-sm" style={{ color: 'var(--text-muted)' }}>Loading filings…</p>
-        ) : filings.length === 0 ? (
+        ) : filings.length === 0 && (isUnlocked || filingsTotal === 0) ? (
           <p className="text-sm italic" style={{ color: 'var(--text-muted)' }}>No filings on record.</p>
         ) : (
           <GatedContent
@@ -385,7 +385,7 @@ export default function UKCompanySections({
 
         {loading ? (
           <p className="text-sm" style={{ color: 'var(--text-muted)' }}>Loading accounts…</p>
-        ) : accounts.length === 0 ? (
+        ) : (isUnlocked ? accounts.length : accountsTotal) === 0 ? (
           <p className="text-sm italic" style={{ color: 'var(--text-muted)' }}>
             No financial statements filed for this company.
           </p>
@@ -445,7 +445,7 @@ export default function UKCompanySections({
 
         {loading ? (
           <p className="text-sm" style={{ color: 'var(--text-muted)' }}>Loading charges…</p>
-        ) : charges.length === 0 ? (
+        ) : (isUnlocked ? charges.length : chargesTotal) === 0 ? (
           <p className="text-sm italic" style={{ color: 'var(--text-muted)' }}>
             No secured debts registered against this company.
           </p>
@@ -502,7 +502,7 @@ export default function UKCompanySections({
 
         {loading ? (
           <p className="text-sm" style={{ color: 'var(--text-muted)' }}>Loading PSC data…</p>
-        ) : psc.length === 0 ? (
+        ) : (isUnlocked ? psc.length : pscTotal) === 0 ? (
           <p className="text-sm italic" style={{ color: 'var(--text-muted)' }}>No PSC declarations on file.</p>
         ) : (
           <GatedContent

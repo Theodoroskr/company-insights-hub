@@ -214,7 +214,13 @@ Deno.serve(async (req) => {
       console.error('create_checkout_order failed:', error.message);
       return json({ error: 'We could not save your order. Please try again.' }, 500);
     }
-    return json({ order_id: body.order_id, subtotal: quote.subtotal, vat_amount: quote.vat, total: quote.total, fx_rate_to_eur: fx });
+    // A guest gets the private key of their order: it is the only proof they placed it.
+    let accessToken: string | null = null;
+    if (!userId) {
+      const { data: saved } = await db.from('orders').select('access_token').eq('id', body.order_id).maybeSingle();
+      accessToken = saved?.access_token ?? null;
+    }
+    return json({ order_id: body.order_id, access_token: accessToken, subtotal: quote.subtotal, vat_amount: quote.vat, total: quote.total, fx_rate_to_eur: fx });
   } catch (err) {
     if (err instanceof QuoteError) return json({ error: err.message, code: 'unavailable' }, 422);
     console.error('place-order failed:', err instanceof Error ? err.message : err);

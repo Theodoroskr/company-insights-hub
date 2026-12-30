@@ -37,6 +37,8 @@ export default function CheckoutSuccessPage() {
   const [searchParams] = useSearchParams();
   const sessionId = searchParams.get('session_id');
   const [data, setData] = useState<SuccessData | null>(null);
+  // Guests prove the order is theirs with the private key they got when placing it
+  const [guestToken] = useState<string | null>(() => sessionStorage.getItem('checkout_guest_token'));
 
   useEffect(() => {
     const raw = sessionStorage.getItem('checkout_success');
@@ -47,11 +49,11 @@ export default function CheckoutSuccessPage() {
   }, []);
 
   const { data: payment, error: statusError } = useQuery<CheckoutStatus>({
-    queryKey: ['checkout-session-status', sessionId],
+    queryKey: ['checkout-session-status', sessionId, guestToken],
     enabled: !!sessionId,
     queryFn: async () => {
       const { data: result, error } = await supabase.functions.invoke('checkout-status', {
-        body: { session_id: sessionId, environment: getStripeEnvironment() },
+        body: { session_id: sessionId, environment: getStripeEnvironment(), ...(guestToken ? { access_token: guestToken } : {}) },
       });
       if (error) throw error;
       return result as CheckoutStatus;

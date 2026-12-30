@@ -8,6 +8,8 @@ const BodySchema = z.object({
   order_id: z.string().uuid(),
   return_url: z.string().min(10).max(2000),
   environment: z.enum(['sandbox', 'live']),
+  /** Guest orders only: the private key returned when the order was placed. */
+  access_token: z.string().uuid().optional(),
 });
 
 function json(body: unknown, status = 200) {
@@ -17,36 +19,16 @@ function json(body: unknown, status = 200) {
   });
 }
 
-async function resolveOrCreateCustomer(
+// Only a signed-in account is ever matched to a saved payment customer, and only by
+// its own account id. Guests are never linked to an existing customer by email.
+async function customerForUser(
   stripe: ReturnType<typeof createStripeClient>,
-  options: { email?: string; userId?: string },
+  userId: string,
 ): Promise<string> {
-  if (options.userId && !/^[a-zA-Z0-9_-]+$/.test(options.userId)) {
-    throw new Error('Invalid userId');
-  }
-  if (options.userId) {
-    const found = await stripe.customers.search({
-      query: `metadata['userId']:'${options.userId}'`,
-      limit: 1,
-    });
-    if (found.data.length) return found.data[0].id;
-  }
-  if (options.email) {
-    const existing = await stripe.customers.list({ email: options.email, limit: 1 });
-    if (existing.data.length) {
-      const customer = existing.data[0];
-      if (options.userId && customer.metadata?.userId !== options.userId) {
-        await stripe.customers.update(customer.id, {
-          metadata: { ...customer.metadata, userId: options.userId },
-        });
-      }
-      return customer.id;
-    }
-  }
-  const created = await stripe.customers.create({
-    ...(options.email && { email: options.email }),
-    ...(options.userId && { metadata: { userId: options.userId } }),
-  });
+  if (!/^[a-zA-Z0-9_-]+$/.test(userId)) throw new Error('Invalid userId');
+  const found = await stripe.customers.search({ query: `metadata['userId']:'${userId}'`, limit: 1 });
+  if (found.data.length) return found.data[0].id;
+  const created = await stripe.customers.create({ metadata: { userId } });
   return created.id;
 }
 
@@ -57,7 +39,7 @@ Deno.serve(async (req) => {
   try {
     const parsed = BodySchema.safeParse(await req.json());
     if (!parsed.success) return json({ error: 'Invalid request', details: parsed.error.flatten() }, 400);
-    const { order_id: orderId, return_url: returnUrl, environment } = parsed.data;
+    const { order_id: orderId, return_url: returnUrl, environment, access_token: guestToken } = parsed.data;
     if (!/^https?:\/\//.test(returnUrl) || !returnUrl.includes('{CHECKOUT_SESSION_ID}')) {
       return json({ error: 'Invalid return URL' }, 400);
     }
@@ -73,7 +55,7 @@ Deno.serve(async (req) => {
       .single();
     if (error || !order) return json({ error: 'Order not found' }, 404);
 
-    const auth = await authorizeOrder(req, supabase, order.id, { requirePending: true, section: 'orders' });
+    const auth = await authorizeOrder(req, supabase, order.id, { requirePending: true, section: 'orders', guestToken });
     if (!auth.ok) return json({ error: auth.error }, auth.status);
 
     const displayCurrency = (order.display_currency ?? order.currency ?? 'EUR').toLowerCase();
@@ -84,10 +66,7 @@ Deno.serve(async (req) => {
     }
 
     const stripe = createStripeClient(environment);
-    const customerId = await resolveOrCreateCustomer(stripe, {
-      email: order.guest_email ?? undefined,
-      userId: order.user_id ?? undefined,
-    });
+    const customerId = order.user_id ? await customerForUser(stripe, order.user_id) : null;
 
     // Resolve the registered product, then use an inline price for this order's
     // server-stored total. The catalog has jurisdiction-specific dynamic pricing.
@@ -109,7 +88,7 @@ Deno.serve(async (req) => {
       mode: 'payment',
       ui_mode: 'embedded_page',
       return_url: returnUrl,
-      customer: customerId,
+      ...(customerId ? { customer: customerId } : order.guest_email ? { customer_email: order.guest_email } : {}),
       client_reference_id: order.id,
       metadata: {
         order_id: order.id,
