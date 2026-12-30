@@ -30,3 +30,8 @@
 
 - [x] Update Contact with approved offices, validated message storage, number verification, optional news consent and staff inbox; desktop/mobile, live submission and owner notification verified.
 - [ ] Connect infocreditworld.com — waiting for domain setup confirmation.
+
+- [x] Checkout: real EU VAT number check (VIES) and automatic closing of unpaid orders when a credit / on-account payment fails; tests, live VAT checks and a signed-in failed-payment run passed.
+- [ ] Order prices and VAT are still sent by the browser and stored as received; recompute them on the server before payment — waiting on user go-ahead.
+- [ ] Clear the 5 unsent, 3 failed and 11 unscreened test order lines — waiting on user's choice (close as tests / deliver).
+- [ ] Remove unused payment functions and unrouted legacy pages — waiting on user go-ahead.

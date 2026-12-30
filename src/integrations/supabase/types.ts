@@ -1475,6 +1475,7 @@ export type Database = {
         Args: { new_password: string; user_email: string }
         Returns: undefined
       }
+      cancel_unpaid_order: { Args: { _order_id: string }; Returns: boolean }
       check_cron_secret: { Args: { _s: string }; Returns: boolean }
       claim_order_submission: {
         Args: { _order_id: string }

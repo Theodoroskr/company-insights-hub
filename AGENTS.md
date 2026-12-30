@@ -32,3 +32,4 @@ Technical rules for this project.
 - Public risk overrides via SECURITY DEFINER `get_country_risk_override` (no note/updated_by); table SELECT is risk-staff only.
 
 - Contact submissions use `contact-message`: consume a private, single-attempt number challenge before storing; staff reads use customer-section permissions and owner emails happen only after storage — prevents public message reads and replayed verification.
+- Checkout VAT exemption is decided only by `isVatExempt` in `src/lib/vat.ts`; EU VAT numbers are confirmed by the public `validate-vat` function (VIES, answers valid/invalid/unavailable only) — anything but a clear "valid" keeps VAT. Customers close their own unpaid orders only via `cancel_unpaid_order` — orders are never client-writable.

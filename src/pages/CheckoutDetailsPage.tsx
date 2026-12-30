@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { Check } from 'lucide-react';
@@ -9,11 +9,7 @@ import { useCurrency } from '../contexts/CurrencyContext';
 import { supabase } from '@/integrations/supabase/client';
 import { getVatRate } from '../lib/pricing';
 import { useCountries } from '../lib/useCountries';
-
-const EU_COUNTRY_CODES = new Set([
-  'AT','BE','BG','HR','CY','CZ','DK','EE','FI','FR','DE','GR','HU',
-  'IE','IT','LV','LT','LU','MT','NL','PL','PT','RO','SK','SI','ES','SE',
-]);
+import { isEuCountry, isVatExempt } from '../lib/vat';
 
 const CHECKOUT_STEPS = ['Cart', 'Details', 'Payment', 'Confirmation'];
 
@@ -210,8 +206,8 @@ export default function CheckoutDetailsPage() {
       });
   }, [session]);
 
-  const isEU = EU_COUNTRY_CODES.has(form.country.toUpperCase());
-  const vatExempt = !isEU || (form.isBusiness && form.vatValidated === true);
+  const isEU = isEuCountry(form.country);
+  const vatExempt = isVatExempt(form);
   const effectiveVat = vatExempt ? 0 : totalVat;
   const effectiveTotal = cartSubtotal + effectiveVat;
 
@@ -220,12 +216,45 @@ export default function CheckoutDetailsPage() {
     setErrors((e) => { const n = { ...e }; delete n[key]; return n; });
   };
 
+  // The VAT number is confirmed by the EU VIES service; anything short of a
+  // clear "valid" answer leaves VAT on the order.
+  const [vatNote, setVatNote] = useState('');
+  const vatCheckKey = useRef('');
+
+  // A confirmation only holds for the country it was checked against.
+  useEffect(() => {
+    vatCheckKey.current = '';
+    setVatNote('');
+    setForm((f) => (f.vatValidated ? { ...f, vatValidated: false } : f));
+  }, [form.country]);
+
   const validateVat = async () => {
-    if (!form.vatNumber || !form.country) return;
+    if (!form.vatNumber || !form.country) {
+      setVatNote('Choose your country first, then check the VAT number.');
+      return;
+    }
+    const key = `${form.country}|${form.vatNumber}`;
+    vatCheckKey.current = key;
+    setVatNote('');
     set('vatValidated', 'checking');
-    // Simple optimistic check — real VIES integration happens server-side at order time
-    await new Promise((r) => setTimeout(r, 1200));
-    set('vatValidated', form.vatNumber.length > 5);
+    let status = 'unavailable';
+    let message = '';
+    try {
+      const { data, error } = await supabase.functions.invoke('validate-vat', {
+        body: { country: form.country, vat_number: form.vatNumber },
+      });
+      if (!error && data?.status) status = data.status;
+      else if (error) message = 'The VAT number could not be checked right now. VAT applies for now — please try again.';
+    } catch {
+      status = 'unavailable';
+    }
+    if (vatCheckKey.current !== key) return; // number or country changed meanwhile
+    set('vatValidated', status === 'valid');
+    setVatNote(
+      status === 'valid' ? ''
+        : status === 'invalid' ? 'Not validated — VAT applies'
+        : message || 'The EU VAT service is not answering right now. VAT applies for now — please try again.',
+    );
   };
 
   const validate = () => {
@@ -568,6 +597,8 @@ export default function CheckoutDetailsPage() {
                         onChange={(e) => {
                           set('vatNumber', e.target.value);
                           set('vatValidated', false);
+                          vatCheckKey.current = '';
+                          setVatNote('');
                         }}
                         placeholder="CY10004404T"
                       />
@@ -590,9 +621,9 @@ export default function CheckoutDetailsPage() {
                         Validated — VAT Exempt
                       </p>
                     )}
-                    {form.vatValidated === false && form.vatNumber && (
-                      <p className="text-xs mt-1.5" style={{ color: 'var(--status-dissolved)' }}>
-                        ❌ Not validated — VAT applies
+                    {form.vatValidated === false && vatNote && (
+                      <p className="text-xs mt-1.5" role="status" style={{ color: 'var(--status-dissolved)' }}>
+                        {vatNote}
                       </p>
                     )}
                   </div>

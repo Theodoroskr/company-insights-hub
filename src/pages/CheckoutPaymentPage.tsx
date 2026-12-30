@@ -208,7 +208,10 @@ export default function CheckoutPaymentPage() {
         ? await (supabase as any).rpc('pay_order_with_wallet', { _order_id: orderData.id })
         : await (supabase as any).rpc('pay_order_on_account', { _order_id: orderData.id, _po: po });
       if (payErr) {
-        await supabase.from('orders').update({ status: 'cancelled' }).eq('id', orderData.id);
+        // Customers cannot edit orders directly; the server closes the unpaid order
+        // so a failed credit / on-account payment never leaves it stuck as pending.
+        const { error: cancelErr } = await (supabase as any).rpc('cancel_unpaid_order', { _order_id: orderData.id });
+        if (cancelErr) console.warn('Could not close the unpaid order:', cancelErr.message);
         throw new Error(payErr.message);
       }
 
