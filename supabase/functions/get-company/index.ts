@@ -142,19 +142,23 @@ serve(async (req) => {
     // ── 1. Look up in DB ──────────────────────────────────
     // Prefer the visitor's site; fall back to any active country site (search spans tenants).
     let company: Record<string, any> | null = null;
+    // A company filed under a country site is only shown while that site is switched on.
+    const onLiveSite = (r: any) => !!r && (!r.tenant_id || r.tenants?.is_active === true);
     if (tenantId) {
-      const { data } = await sb.from('companies').select('*').eq('slug', slug).eq('tenant_id', tenantId).limit(1).maybeSingle();
-      company = data;
+      const { data } = await sb.from('companies').select('*, tenants(is_active)').eq('slug', slug).eq('tenant_id', tenantId).limit(1).maybeSingle();
+      company = onLiveSite(data) ? data : null;
+      if (company) delete company.tenants;
     }
     if (!company) {
       const { data: rows } = await sb.from('companies').select('*, tenants(is_active)').eq('slug', slug).limit(5);
-      const visible = (rows ?? []).filter((r: any) => !r.tenant_id || r.tenants?.is_active === true);
+      const visible = (rows ?? []).filter(onLiveSite);
       company = visible[0] ?? null;
       if (company) delete company.tenants;
     }
     if (!company && /^[0-9a-f-]{36}$/i.test(slug)) {
-      const { data } = await sb.from('companies').select('*').eq('id', slug).maybeSingle();
-      company = data;
+      const { data } = await sb.from('companies').select('*, tenants(is_active)').eq('id', slug).maybeSingle();
+      company = onLiveSite(data) ? data : null;
+      if (company) delete company.tenants;
     }
 
     if (!company) {

@@ -127,6 +127,13 @@
       "when": 1798646414940,
       "tag": "0017_companies_paid_columns_not_public",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798647030234,
+      "tag": "0018_security_role_checks_and_record_guards",
+      "breakpoints": true
     }
   ]
 }

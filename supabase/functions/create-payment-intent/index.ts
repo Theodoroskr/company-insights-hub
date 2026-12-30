@@ -20,8 +20,8 @@ Deno.serve(async (req) => {
       );
     }
 
-    const { order_id } = await req.json();
-    if (!order_id) {
+    const { order_id, access_token } = await req.json();
+    if (typeof order_id !== 'string' || !/^[0-9a-f-]{36}$/i.test(order_id)) {
       return new Response(JSON.stringify({ error: 'order_id is required' }), {
         status: 400,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -33,6 +33,15 @@ Deno.serve(async (req) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
     );
 
+    // The caller must own the order: signed-in owner, staff, or a guest holding the order's private key.
+    const auth = await authorizeOrder(req, supabase, order_id, { requirePending: true, section: 'orders', guestToken: access_token });
+    if (!auth.ok) {
+      return new Response(JSON.stringify({ error: auth.error }), {
+        status: auth.status,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
     const { data: order, error } = await supabase
       .from('orders')
       .select('id, total, currency, display_currency, fx_rate_to_eur, user_id, guest_email')
@@ -42,14 +51,6 @@ Deno.serve(async (req) => {
     if (error || !order) {
       return new Response(JSON.stringify({ error: 'Order not found' }), {
         status: 404,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
-    }
-
-    const auth = await authorizeOrder(req, supabase, order.id, { requirePending: true, section: 'orders' });
-    if (!auth.ok) {
-      return new Response(JSON.stringify({ error: auth.error }), {
-        status: auth.status,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }

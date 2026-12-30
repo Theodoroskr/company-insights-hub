@@ -194,7 +194,8 @@ Deno.serve(async (req) => {
     if (!parsed.success) return new Response(JSON.stringify({ error: 'Invalid search parameters', results: [], count: 0 }), {
       status: 400, headers: { ...CORS, 'Content-Type': 'application/json' },
     });
-    const { q, tenant_id: tenantId = '' } = parsed.data;
+    const { q } = parsed.data;
+    let tenantId = parsed.data.tenant_id ?? '';
     const country = parsed.data.country.toLowerCase();
     const force = parsed.data.fresh === true || parsed.data.fresh === 'true';
 
@@ -205,6 +206,12 @@ Deno.serve(async (req) => {
     }
 
     const sb = getSupabase();
+
+    // New companies are only filed under a country site that exists and is switched on.
+    if (tenantId) {
+      const { data: site } = await sb.from('tenants').select('id').eq('id', tenantId).eq('is_active', true).maybeSingle();
+      if (!site) tenantId = '';
+    }
 
     // Read public company metadata through public RLS, regardless of which site saved it.
     const publicClient = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_ANON_KEY') ?? '', { auth: { persistSession: false } });

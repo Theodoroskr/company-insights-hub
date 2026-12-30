@@ -83,12 +83,12 @@ serve(async (req) => {
       });
     }
 
-    // Public browser callers may only run read-only lookups (report
-    // availability dates, search). Everything else is backend-only.
+    // Public browser callers may only look up report availability dates.
+    // Company search goes through search-companies; everything else is backend-only.
     const norm = path.startsWith('/') ? path : '/' + path;
     const bearerTok = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
     const isService = bearerTok && bearerTok === Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
-    const PUBLIC_READ = /^\/(reports\/dates\/[A-Za-z0-9%._-]{1,64}|search\/[a-z]{2}\/(name|vat_no|reg_no)\/[^/?#]{1,200})$/;
+    const PUBLIC_READ = /^\/reports\/dates\/[A-Za-z0-9%._-]{1,64}$/;
     if (!isService && (String(method).toUpperCase() !== 'GET' || body || !PUBLIC_READ.test(norm) || norm.includes('..'))) {
       return new Response(JSON.stringify({ error: 'Request not allowed' }), {
         status: 403,

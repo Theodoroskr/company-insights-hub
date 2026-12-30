@@ -43,7 +43,7 @@ export default function AdminBillingPage() {
   };
 
   const markPaid = async (id: string) => {
-    const { error } = await sb.from('monthly_invoices').update({ status: 'paid', paid_at: new Date().toISOString() }).eq('id', id);
+    const { error } = await sb.from('monthly_invoices').update({ status: 'paid', paid_at: new Date().toISOString() }).eq('id', id).neq('status', 'paid');
     if (error) return toast({ title: 'Error', description: error.message, variant: 'destructive' });
     load();
   };

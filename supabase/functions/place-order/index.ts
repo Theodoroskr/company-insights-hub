@@ -78,6 +78,16 @@ Deno.serve(async (req) => {
     if (error || !data?.user) return json({ error: 'Your session has expired. Please sign in again.' }, 401);
     userId = data.user.id;
   }
+  // Staff who set product prices cannot buy at prices they control (super admins excepted).
+  if (userId) {
+    const [edit, top] = await Promise.all([
+      db.rpc('has_permission', { _user_id: userId, _section: 'products', _need_edit: true }),
+      db.rpc('has_role', { _user_id: userId, _role: 'super_admin' }),
+    ]);
+    if (edit.data === true && top.data !== true) {
+      return json({ error: 'Staff accounts that can change product prices cannot place orders. Please use a customer account.' }, 403);
+    }
+  }
   if (!userId && !body.email) return json({ error: 'A delivery email is required for guest checkout.' }, 400);
   if (body.bundle_tiers.length > 0 && !userId) return json({ error: 'Please sign in to buy credit bundles.' }, 401);
 

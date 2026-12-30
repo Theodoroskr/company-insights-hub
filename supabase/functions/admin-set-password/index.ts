@@ -66,6 +66,14 @@ Deno.serve(async (req) => {
       );
     }
 
+    // Staff accounts are never reset here: staff use "Forgot password" and prove they own the mailbox.
+    const { data: targetRoles } = await supabase.from('user_roles').select('role').eq('user_id', user.id).in('role', ['super_admin', 'admin', 'support']);
+    if ((targetRoles ?? []).length > 0) {
+      return new Response(JSON.stringify({ error: 'Staff passwords cannot be set here. Ask them to use "Forgot password".' }), {
+        status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
     // Update password using admin API
     const { error: updateError } = await supabase.auth.admin.updateUserById(
       user.id,
@@ -78,6 +86,10 @@ Deno.serve(async (req) => {
         { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
+
+    await supabase.from('audit_logs').insert({
+      user_id: callerId, action: 'customer_password_set', entity_type: 'user', entity_id: user.id, payload: { email },
+    });
 
     return new Response(
       JSON.stringify({ success: true, message: 'Password updated successfully' }),

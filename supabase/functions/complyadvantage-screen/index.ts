@@ -249,6 +249,17 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
 
+    // Who is calling is settled before anything about the order is looked up or revealed.
+    const service = isServiceCall(req);
+    const uid = service ? null : await getCallerUser(req, supabase);
+    if (!service && !uid) {
+      return new Response(JSON.stringify({ success: false, error: "Sign in required" }), {
+        status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    const staff = !!uid && (await isStaffFor(supabase, uid, "fulfillment"));
+    const force = service || staff;
+
     // Entitlement: only run for items where screening was paid for
     const { data: ent } = await supabase
       .from("order_items")
@@ -262,6 +273,12 @@ Deno.serve(async (req) => {
       orders?: { status?: string; user_id?: string } | null;
       order_id?: string | null;
     } | null;
+    // Same answer for "not yours" and "does not exist".
+    if (!service && !staff && (!entRow || uid !== entRow.orders?.user_id)) {
+      return new Response(JSON.stringify({ success: false, error: "Forbidden" }), {
+        status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
     const slug = entRow?.products?.slug ?? "";
     const standalone = STANDALONE_SLUGS.includes(slug);
     const companyOnly = slug === "company-aml-screening";
@@ -271,24 +288,6 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({ success: false, error: "Screening not purchased for this item" }), {
         status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
-    }
-    // Caller must be backend/service role, fulfilment staff, or the order owner (signed in).
-    let force = false;
-    if (isServiceCall(req)) force = true;
-    else {
-      const uid = await getCallerUser(req, supabase);
-      if (!uid) {
-        return new Response(JSON.stringify({ success: false, error: "Sign in required" }), {
-          status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
-      const staff = await isStaffFor(supabase, uid, "fulfillment");
-      force = staff;
-      if (!staff && uid !== entRow?.orders?.user_id) {
-        return new Response(JSON.stringify({ success: false, error: "Forbidden" }), {
-          status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
     }
 
     // Skip if already screened
