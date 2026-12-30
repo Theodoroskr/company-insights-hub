@@ -437,7 +437,7 @@ export default function CheckoutDetailsPage() {
               </div>
               <div className="mb-3">
                 <label className="block text-xs font-medium mb-1" style={{ color: 'var(--text-body)' }}>
-                  Email Address * <span className="font-normal" style={{ color: 'var(--text-muted)' }}>(report delivered here)</span>
+                  Email Address * <span className="font-normal" style={{ color: 'var(--text-muted)' }}>(for your order record)</span>
                 </label>
                 <input
                   type="email"

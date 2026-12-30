@@ -365,7 +365,7 @@ export default function CheckoutPaymentPage() {
                   className="text-xs p-2.5 rounded mb-3"
                   style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--text-muted)' }}
                 >
-                  📧 Delivery to: <strong>{customerEmail}</strong>
+                  Order contact: <strong>{customerEmail}</strong>. Your report is downloaded from your account or your private order page.
                 </div>
               )}
 

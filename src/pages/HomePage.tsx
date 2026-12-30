@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState as useStateReact } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
-import { FileCheck, Briefcase, FileText, Map as MapIcon, Building2, Users, Search, ClipboardList, Mail, ArrowRight } from 'lucide-react';
+import { FileCheck, Briefcase, FileText, Map as MapIcon, Building2, Users, Search, ClipboardList, Download, ArrowRight } from 'lucide-react';
 import { ProductIcon } from '../components/ui/ProductIcon';
 import PageLayout from '../components/layout/PageLayout';
 import SearchWidget from '../components/search/SearchWidget';
@@ -489,9 +489,9 @@ export default function HomePage() {
               },
               {
                 step: '3',
-                icon: <Mail className="w-6 h-6" aria-hidden />,
+                icon: <Download className="w-6 h-6" aria-hidden />,
                 title: 'Receive',
-                desc: 'Get your report delivered instantly or within the stated SLA to your email',
+                desc: 'Download your report instantly or within the stated delivery time from your account or private order page',
               },
             ].map(({ step, icon, title, desc }) => (
               <div key={step} className="flex flex-col items-center gap-4">
