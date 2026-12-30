@@ -73,9 +73,6 @@ const AdminRiskReviewPage = lazy(() => import("./pages/admin/AdminRiskReviewPage
 const ResetPasswordPage = lazy(() => import("./pages/auth/ResetPasswordPage"));
 import RecoveryRedirect from "./components/auth/RecoveryRedirect";
 
-// Dev-only tenant switcher (visible on localhost / lovable.app preview)
-import TenantSwitcher from "./components/dev/TenantSwitcher";
-
 const queryClient = new QueryClient();
 
 const App = () => (
@@ -86,7 +83,6 @@ const App = () => (
         <TooltipProvider>
           <Toaster />
           <Sonner />
-          <TenantSwitcher />
           <BrowserRouter>
             <RecoveryRedirect />
             <Suspense fallback={<div className="min-h-screen" aria-busy="true" />}>
