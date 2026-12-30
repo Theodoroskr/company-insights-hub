@@ -1,3 +1,4 @@
+import { sampleReportUrl } from '../../lib/sampleReport';
 // Shared pieces of the company profile page.
 import Api4AllReportPanel from '../report/Api4AllReportPanel';
 import { isApi4AllBundle, normalizeApi4AllReport } from '../../lib/api4all/normalize';
@@ -172,11 +173,7 @@ export function ProductOrderRow({
 
   const companyForModal = company as unknown as import('../../types/database').Company;
 
-  const handleSample = () => {
-    if (product.sample_pdf_url) {
-      window.open(product.sample_pdf_url, '_blank', 'noopener,noreferrer');
-    }
-  };
+  const sampleUrl = sampleReportUrl(product);
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_auto] xl:grid-cols-[minmax(0,1fr)_auto_110px] gap-x-4 gap-y-2 py-4 border-b border-border last:border-0 items-center">
@@ -188,7 +185,7 @@ export function ProductOrderRow({
             ? availability.kind === 'archive' ? `Instant copy · investigated ${formatArchiveDate(availability.date)}` : `Fresh investigation · ${URGENT_LABEL}`
             : product.is_instant ? 'Instant delivery' : formatDelivery(product.delivery_sla_hours)}
         </p>
-        {product.sample_pdf_url && <button onClick={handleSample} className="mt-1 text-xs text-primary hover:underline">View sample</button>}
+        {sampleUrl && <Link to={sampleUrl} target={sampleUrl === '/sample' ? undefined : '_blank'} rel="noopener noreferrer" className="mt-1 inline-block text-xs text-primary hover:underline">View sample</Link>}
       </div>
       <span className="text-sm font-semibold tabular-nums text-foreground">€{price.toFixed(0)}</span>
       <button className="col-span-2 xl:col-span-1 rounded-md bg-primary text-primary-foreground px-3 py-2 text-xs font-semibold hover:opacity-90" onClick={() => setModalOpen(true)}>Order report</button>

@@ -42,3 +42,5 @@
 - [x] Fixed the four serious problems from that test (30 Dec): guests get a private order page with downloads; UK report PDF laid out in sections; paid Urgent saved as Urgent; certificates cost the same on both routes (VAT on fees only, pending the user's answer). Server orders, the delivered PDF and the browser flow were checked; test orders removed.
 - [ ] Order emails (confirmation and "report ready") — waiting on the user to set up an email domain.
 - [ ] Smaller problems from that test, waiting on user go-ahead: details-step summary keeps VAT after exemption; Terms link at checkout is a 404; dead screening tick on the UK + AML report in the cart; order window shows certificates at €40 but adds €80; invalid email only refused at payment; screening text mentions shareholders.
+
+- [x] Website-only fictional sample report: populated page, footer/product/pricing/company sample links, 3 eligibility tests and desktop/mobile browser checks passed; no PDF.

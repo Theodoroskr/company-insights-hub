@@ -1,3 +1,4 @@
+import { sampleReportUrl } from '../lib/sampleReport';
 import Api4AllReportPanel from '../components/report/Api4AllReportPanel';
 import { isApi4AllBundle, normalizeApi4AllReport } from '../lib/api4all/normalize';
 import { formatDelivery } from '@/lib/delivery';
@@ -418,7 +419,7 @@ export default function CompanyProfilePage() {
     products.find((p) => p.slug === 'global-structure-report') ||
     products.find((p) => p.slug?.includes('structure') || p.name?.toLowerCase().includes('structure')) ||
     undefined;
-  const samplePdfUrl = products[0]?.sample_pdf_url ?? null;
+  const sampleUrl = products.map(sampleReportUrl).find(Boolean) ?? null;
   // A purchased report is read full width; the order panel only shows on request.
   const sidebarVisible = !isUnlocked || showOrderPanel;
   const creditUpsell = isUnlocked ? creditUpsellProduct(ownedSlugs, products) : null;
@@ -1285,7 +1286,7 @@ export default function CompanyProfilePage() {
               </div>
 
               {/* Card 4 — Sample Report */}
-              {samplePdfUrl && (
+              {sampleUrl && (
                 <div
                   className="rounded-lg border p-4 text-center"
                   style={{ borderColor: 'var(--bg-border)', backgroundColor: '#fff', borderRadius: '8px' }}
@@ -1293,15 +1294,15 @@ export default function CompanyProfilePage() {
                   <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
                     Not sure what's included?
                   </p>
-                  <a
-                    href={samplePdfUrl}
-                    target="_blank"
+                  <Link
+                    to={sampleUrl}
+                    target={sampleUrl === '/sample' ? undefined : '_blank'}
                     rel="noopener noreferrer"
                     className="text-sm font-medium hover:underline mt-1 inline-block"
                     style={{ color: 'var(--brand-accent)' }}
                   >
-                    Download sample report
-                  </a>
+                    View sample report
+                  </Link>
                 </div>
               )}
             </div>

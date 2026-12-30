@@ -19,6 +19,7 @@ const SearchResultsPage = lazy(() => import("./pages/SearchResultsPage"));
 const CompanyProfilePage = lazy(() => import("./pages/CompanyProfilePage"));
 const CompanyBrowseByLetterPage = lazy(() => import("./pages/CompanyBrowseByLetterPage"));
 const ProductLandingPage = lazy(() => import("./pages/ProductLandingPage"));
+const SampleReportPage = lazy(() => import("./pages/SampleReportPage"));
 const PricingPage = lazy(() => import("./pages/PricingPage"));
 const CertificatesPage = lazy(() => import("./pages/CertificatesPage"));
 const UkLandingPage = lazy(() => import("./pages/UkLandingPage"));
@@ -105,6 +106,7 @@ const App = () => (
               <Route path="/terms" element={<TermsPage />} />
               <Route path="/privacy" element={<PrivacyPage />} />
               <Route path="/pricing" element={<PricingPage />} />
+              <Route path="/sample" element={<SampleReportPage />} />
               <Route path="/report-advisor" element={<ReportAdvisorPage />} />
               <Route path="/certificates" element={<CertificatesPage />} />
               <Route path="/uk" element={<UkLandingPage />} />

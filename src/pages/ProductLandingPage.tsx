@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { sampleReportUrl } from '../lib/sampleReport';
 import { priceProduct } from '../lib/pricing';
 import { formatDelivery } from '../lib/delivery';
 import { useSearchParams, useNavigate } from 'react-router-dom';
@@ -163,9 +164,12 @@ export default function ProductLandingPage() {
     }, 60);
   };
 
+  const sampleUrl = sampleReportUrl(dbProduct ?? { slug: activeTab?.slug });
   const handleSample = () => {
-    if (dbProduct?.sample_pdf_url) {
-      window.open(dbProduct.sample_pdf_url, '_blank', 'noopener,noreferrer');
+    if (sampleUrl === '/sample') {
+      navigate(sampleUrl);
+    } else if (sampleUrl) {
+      window.open(sampleUrl, '_blank', 'noopener,noreferrer');
     }
   };
 
@@ -370,7 +374,7 @@ export default function ProductLandingPage() {
               {/* Sample */}
               <button
                 onClick={handleSample}
-                disabled={!dbProduct?.sample_pdf_url}
+                disabled={!sampleUrl}
                 className="w-full mt-4 py-2 rounded text-sm border transition-all hover:opacity-80 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
                 style={{
                   borderColor: 'var(--bg-border)',

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
+import { sampleReportUrl } from '../lib/sampleReport';
 import { priceProduct, formatEur } from '../lib/pricing';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { Check, Clock, Zap, Star, ArrowRight, Award, Wallet, Building2 } from 'lucide-react';
 import { CREDIT_BUNDLES } from '../lib/billing';
@@ -127,16 +128,16 @@ export default function PricingPage() {
         Order Now <ArrowRight className="w-4 h-4" />
       </button>
 
-      {product.sample_pdf_url && (
-        <a
-          href={product.sample_pdf_url}
-          target="_blank"
+      {sampleReportUrl(product) && (
+        <Link
+          to={sampleReportUrl(product)!}
+          target={sampleReportUrl(product) === '/sample' ? undefined : '_blank'}
           rel="noopener noreferrer"
           className="text-xs text-center mt-2 font-medium underline"
           style={{ color: 'var(--brand-accent)' }}
         >
-          View Example Report
-        </a>
+          View sample report
+        </Link>
       )}
     </div>
   );
