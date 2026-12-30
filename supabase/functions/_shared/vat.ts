@@ -35,3 +35,21 @@ export function readViesAnswer(body: unknown): VatStatus {
   if (valid === false && !(body as { errorWrappers?: unknown[] }).errorWrappers?.length) return 'invalid';
   return 'unavailable';
 }
+
+const VIES_URL = 'https://ec.europa.eu/taxation_customs/vies/rest-api/check-vat-number';
+
+/** Asks the EU VIES service about one VAT number; any failure counts as unavailable. */
+export async function checkVies(vat: ParsedVat): Promise<VatStatus> {
+  try {
+    const res = await fetch(VIES_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ countryCode: vat.countryCode, vatNumber: vat.number }),
+      signal: AbortSignal.timeout(12_000),
+    });
+    return readViesAnswer(await res.json());
+  } catch (err) {
+    console.warn('VIES check failed:', err instanceof Error ? err.message : err);
+    return 'unavailable';
+  }
+}

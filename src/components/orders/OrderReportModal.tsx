@@ -57,6 +57,8 @@ export default function OrderReportModal({
   const [useArchive, setUseArchive] = useState(true);
   /** Eligible upgrade: user already bought standard UK Company Report (within 30d) for this company */
   const [eligibleUpgrade, setEligibleUpgrade] = useState<{ standardPrice: number } | null>(null);
+  // A standard UK report still unpaid in the cart is swapped for the enhanced one at full price
+  const [replacesCartStandard, setReplacesCartStandard] = useState(false);
 
   const isCertificateMode = preselectedProduct?.type === 'certificate' || 
     (!preselectedProduct && selectedProduct?.type === 'certificate');
@@ -156,8 +158,11 @@ export default function OrderReportModal({
           i.product.slug === 'uk-company-report' &&
           i.company.icg_code === selectedCompany.icg_code,
       );
+      // Upgrade pricing is only for a report that was actually paid for. One that is
+      // still in the cart is simply replaced by the enhanced report at its full price.
+      if (!cancelled) setReplacesCartStandard(!!cartStandard);
       if (cartStandard) {
-        if (!cancelled) setEligibleUpgrade({ standardPrice: cartStandard.price });
+        if (!cancelled) setEligibleUpgrade(null);
         return;
       }
 
@@ -173,6 +178,7 @@ export default function OrderReportModal({
         .select('id, unit_price, created_at, products:product_id!inner(slug), orders!inner(user_id, status)')
         .eq('company_id', selectedCompany.id)
         .eq('orders.user_id', session.user.id)
+        .in('orders.status', ['paid', 'processing', 'completed', 'fulfilled', 'partial'])
         .gte('created_at', cutoffIso)
         .order('created_at', { ascending: false })
         .limit(20);
@@ -243,6 +249,7 @@ export default function OrderReportModal({
         screeningAddon: addScreening && screeningEligible,
         priceOverride: upgradeDelta,
         isUpgrade,
+        replacesStandard: replacesCartStandard && selectedProduct.slug === 'enhanced-uk-kyb-report',
         upgradeLabel: isUpgrade ? 'Upgrade from UK Company Report' : undefined,
         freshInvestigation: availability?.kind === 'archive' ? !useArchive : availability?.kind === 'on_update',
       });

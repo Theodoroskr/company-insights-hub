@@ -1,6 +1,7 @@
 // VAT exemption rule for checkout. The VAT number itself is checked by the
 // `validate-vat` backend function against the EU VIES service.
-import { EU_VAT_COUNTRIES } from '../../supabase/functions/validate-vat/vat';
+import { EU_VAT_COUNTRIES } from '../../supabase/functions/_shared/vat';
+import { vatExemptFor } from '../../supabase/functions/_shared/order-pricing';
 
 export const isEuCountry = (country: string) => EU_VAT_COUNTRIES.has((country ?? '').toUpperCase());
 
@@ -9,6 +10,5 @@ export const isEuCountry = (country: string) => EU_VAT_COUNTRIES.has((country ??
  * the EU service confirmed. An unchecked, failed or still-running check never exempts.
  */
 export function isVatExempt(input: { country: string; isBusiness: boolean; vatValidated: boolean | 'checking' }): boolean {
-  if (!isEuCountry(input.country)) return true;
-  return input.isBusiness && input.vatValidated === true;
+  return vatExemptFor({ country: input.country, isBusiness: input.isBusiness, vatConfirmed: input.vatValidated === true });
 }

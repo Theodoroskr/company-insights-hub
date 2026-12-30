@@ -71,7 +71,9 @@ describe('CheckoutPaymentPage payment methods', () => {
     mocks.invoke.mockReset();
     mocks.rpc.mockReset();
     mocks.getSession.mockResolvedValue({ data: { session: { user: { id: 'user-1' } } } });
-    mocks.invoke.mockResolvedValue({ data: {}, error: null });
+    mocks.invoke.mockImplementation(async (name: string, opts: { body: { order_id?: string } }) => (
+      name === 'place-order' ? { data: { order_id: opts.body.order_id, total: 100 }, error: null } : { data: {}, error: null }
+    ));
     mocks.rpc.mockResolvedValue({ data: null, error: null });
   });
 
@@ -87,6 +89,11 @@ describe('CheckoutPaymentPage payment methods', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Continue to secure payment — €100.00' }));
     expect(await screen.findByText('Secure card form')).toBeInTheDocument();
+    // The order is sent to the server as a list of what was ordered — never with prices.
+    const placed = mocks.invoke.mock.calls.find(([name]) => name === 'place-order')?.[1].body;
+    expect(placed.items[0]).toEqual({ id: expect.any(String), product_id: 'product-1', company_id: 'company-1', speed_code: 'Normal', screening_addon: false, fresh_investigation: false, is_upgrade: false });
+    expect(JSON.stringify(placed)).not.toMatch(/unit_price|vat_amount|subtotal/);
+    expect(mocks.rpc).not.toHaveBeenCalledWith('create_checkout_order', expect.anything());
     expect(screen.getByRole('button', { name: 'Complete payment above' })).toBeDisabled();
 
     fireEvent.click(screen.getByRole('radio', { name: /Pay with account credit/ }));

@@ -92,6 +92,13 @@
       "when": 1798620786009,
       "tag": "0012_cancel_unpaid_order",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798623309698,
+      "tag": "0013_orders_priced_by_server_only",
+      "breakpoints": true
     }
   ]
 }

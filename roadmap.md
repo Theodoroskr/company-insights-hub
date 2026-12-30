@@ -32,6 +32,8 @@
 - [ ] Connect infocreditworld.com — waiting for domain setup confirmation.
 
 - [x] Checkout: real EU VAT number check (VIES) and automatic closing of unpaid orders when a credit / on-account payment fails; tests, live VAT checks and a signed-in failed-payment run passed.
-- [ ] Order prices and VAT are still sent by the browser and stored as received; recompute them on the server before payment — waiting on user go-ahead.
+- [x] Order prices, VAT, total and exchange rate are now worked out on the server; altered totals, fake VAT numbers, fake upgrades and direct database calls are refused; tests plus live guest checkouts on the Global and Cyprus sites passed.
+- [ ] Publish so the live site uses the new checkout (the old live checkout can no longer save orders) — waiting on user.
+- [ ] Cyprus site removes VAT for Cyprus businesses with a confirmed VAT number; confirm with the accountant whether domestic sales should keep VAT — waiting on user.
 - [ ] Clear the 5 unsent, 3 failed and 11 unscreened test order lines — waiting on user's choice (close as tests / deliver).
 - [ ] Remove unused payment functions and unrouted legacy pages — waiting on user go-ahead.

@@ -1,12 +1,11 @@
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { z } from 'npm:zod@3.25.76';
-import { parseVat, readViesAnswer, type VatStatus } from './vat.ts';
+import { checkVies, parseVat, type VatStatus } from '../_shared/vat.ts';
 
 // Checks an EU VAT number against the European Commission's VIES service.
 // Public (guests check out too), so it only ever answers valid / invalid / unavailable
 // and never returns the registered name or address.
 
-const VIES_URL = 'https://ec.europa.eu/taxation_customs/vies/rest-api/check-vat-number';
 const CACHE_MS = 10 * 60 * 1000;
 const MAX_PER_MINUTE = 15;
 
@@ -54,18 +53,7 @@ Deno.serve(async (req) => {
   const ip = (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim() || 'unknown';
   if (tooMany(ip, now)) return json({ error: 'Too many checks. Please wait a minute and try again.' }, 429);
 
-  let status: VatStatus = 'unavailable';
-  try {
-    const res = await fetch(VIES_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ countryCode: vat.countryCode, vatNumber: vat.number }),
-      signal: AbortSignal.timeout(12_000),
-    });
-    status = readViesAnswer(await res.json());
-  } catch (err) {
-    console.warn('VIES check failed:', err instanceof Error ? err.message : err);
-  }
+  const status: VatStatus = await checkVies(vat);
 
   // Only clear answers are remembered; an outage is retried on the next click.
   if (status !== 'unavailable') {

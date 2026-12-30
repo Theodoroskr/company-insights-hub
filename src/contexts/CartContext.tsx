@@ -22,9 +22,8 @@ import { SCREENING_ADDON_PRICE_EUR } from '../lib/pricing';
 export { SCREENING_ADDON_PRICE_EUR };
 
 /** Products where ComplyAdvantage screening is bundled in the base price (no add-on shown) */
-export const SCREENING_INCLUDED_SLUGS = new Set([
-  'enhanced-uk-kyb-report',
-]);
+import { SCREENING_INCLUDED_SLUGS } from '../../supabase/functions/_shared/order-pricing';
+export { SCREENING_INCLUDED_SLUGS };
 
 export function isScreeningIncluded(p: { slug?: string }): boolean {
   return !!p.slug && SCREENING_INCLUDED_SLUGS.has(p.slug);
@@ -101,7 +100,7 @@ interface CartContextValue {
     product: Product,
     company: CartItem['company'],
     speedCode?: string,
-    opts?: { screeningAddon?: boolean; priceOverride?: number; isUpgrade?: boolean; upgradeLabel?: string; freshInvestigation?: boolean }
+    opts?: { screeningAddon?: boolean; priceOverride?: number; isUpgrade?: boolean; replacesStandard?: boolean; upgradeLabel?: string; freshInvestigation?: boolean }
   ) => void;
   removeItem: (id: string) => void;
   updateSpeed: (id: string, speedCode: string) => void;
@@ -229,7 +228,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       product: Product,
       company: CartItem['company'],
       speedCode?: string,
-      opts?: { screeningAddon?: boolean; priceOverride?: number; isUpgrade?: boolean; upgradeLabel?: string; freshInvestigation?: boolean }
+      opts?: { screeningAddon?: boolean; priceOverride?: number; isUpgrade?: boolean; replacesStandard?: boolean; upgradeLabel?: string; freshInvestigation?: boolean }
     ) => {
       const speeds: ProductSpeed[] = Array.isArray(product.available_speeds)
         ? (product.available_speeds as ProductSpeed[])
@@ -247,7 +246,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         if (prev.find((i) => i.id === id)) return prev;
         // If this is an Enhanced UK KYB upgrade, drop any standard uk-company-report
         // line in the cart for the same company — the upgrade replaces it.
-        const filtered = opts?.isUpgrade
+        const filtered = opts?.isUpgrade || opts?.replacesStandard
           ? prev.filter(
               (i) =>
                 !(

@@ -7,7 +7,7 @@ import { useCart, SCREENING_ADDON_PRICE_EUR } from '../contexts/CartContext';
 import { useTenant } from '../lib/tenant';
 import { useCurrency } from '../contexts/CurrencyContext';
 import { supabase } from '@/integrations/supabase/client';
-import { getCountryPricing, priceCertificateOrder, formatEur } from '../lib/pricing';
+import { formatEur } from '../lib/pricing';
 import { useBilling } from '../lib/billing';
 import { StripeEmbeddedCheckout } from '../components/StripeEmbeddedCheckout';
 
@@ -101,89 +101,50 @@ export default function CheckoutPaymentPage() {
       // Generate order reference
       const orderRef = `ICG-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
 
-      // Create order record (canonical EUR amounts; display currency snapshotted)
-      const subtotal = cartSubtotal;
-      const vatAmount = (details?.effectiveVat as number) ?? 0;
-      const total = subtotal + vatAmount;
-
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      // The browser only says what is being ordered. The server works out every
+      // price, the VAT and the total itself, and refuses the order if they differ
+      // from what is shown here.
       const orderId = crypto.randomUUID();
-      const insertPayload: any = {
-        id: orderId,
-        tenant_id: tenant?.id ?? null,
-        order_ref: orderRef,
-        status: 'pending', // server always stores new orders as pending
-        subtotal,
-        vat_amount: vatAmount,
-        total,
-        currency: 'EUR',
-        display_currency: currency,
-        fx_rate_to_eur: rate,
-        guest_email: session ? null : customerEmail,
-        guest_details: session ? null : details,
-        bundle_tiers: bundleOrders.map((b) => b.tier),
-      };
-
       const orderData = { id: orderId };
       const createdItems: { id: string; slug?: string }[] = [];
-
-      // Collect every line before saving the order and items atomically.
-      const orderItems: Record<string, any>[] = (
-        items.map((item) => {
-          const itemId = crypto.randomUUID();
-          createdItems.push({ id: itemId, slug: item.product.slug });
-          return {
-              id: itemId,
-              order_id: orderData.id,
-              product_id: item.product.id,
-              company_id: item.company.id,
-              // Fresh investigations are always ordered Urgent; archive copies are instant
-              speed: item.freshInvestigation === false ? 'Normal' : 'Urgent',
-              fresh_investigation: item.freshInvestigation !== false,
-              unit_price: item.price,
-              vat_amount: item.vatAmount,
-              fulfillment_status: 'pending',
-              screening_addon: item.screeningAddon,
-              screening_price_eur: item.screeningAddon ? SCREENING_ADDON_PRICE_EUR : 0,
-            };
-        })
-      );
-
-      // Certificate lines: one order item per certificate, priced via the shared pricing module
-      const pricing = getCountryPricing(tenant?.slug);
-      const certSlugs = Array.from(new Set(certificateOrders.flatMap((o) => o.certificates.map((c) => c.slug))));
-      if (certSlugs.length > 0) {
-        const { data: certProducts } = await supabase.from('products').select('id, slug').in('slug', certSlugs);
-        const idBySlug = new Map((certProducts ?? []).map((p) => [p.slug, p.id]));
-        for (const o of certificateOrders) {
-          const t = priceCertificateOrder(o, pricing);
-          const n = o.certificates.length || 1;
-          const extrasPerCert = (t.urgent + t.courier) / n;
-          for (const c of o.certificates) {
-            const net = Math.round((c.price + pricing.certificateServiceFee + (c.apostille ? pricing.apostille : 0) + extrasPerCert) * 100) / 100;
-            orderItems.push({
-              id: crypto.randomUUID(),
-              order_id: orderData.id,
-              product_id: idBySlug.get(c.slug) ?? null,
-              company_id: null,
-              speed: o.urgentDelivery ? 'Urgent' : 'Normal',
-              fresh_investigation: false,
-              unit_price: net,
-              vat_amount: Math.round(net * pricing.vatRate * 100) / 100,
-              fulfillment_status: 'pending',
-              screening_addon: false,
-              screening_price_eur: 0,
-            });
-          }
-        }
-      }
-
-      // Ownership is derived on the server; guests never need to read the parent order.
-      const { error: orderErr } = await supabase.rpc('create_checkout_order', {
-        _order: insertPayload,
-        _items: orderItems,
+      const orderLines = items.map((item) => {
+        const itemId = crypto.randomUUID();
+        createdItems.push({ id: itemId, slug: item.product.slug });
+        return {
+          id: itemId,
+          product_id: item.product.id,
+          company_id: item.company.id,
+          speed_code: item.speedCode ?? null,
+          screening_addon: !!item.screeningAddon,
+          fresh_investigation: item.freshInvestigation !== false,
+          is_upgrade: !!item.isUpgrade,
+        };
       });
-      if (orderErr) throw new Error(`Could not create your order: ${orderErr.message}`);
+
+      const { data: placed, error: orderErr } = await supabase.functions.invoke('place-order', {
+        body: {
+          order_id: orderId,
+          order_ref: orderRef,
+          tenant_id: tenant?.id ?? null,
+          display_currency: currency,
+          fx_rate_to_eur: rate,
+          expected_total: Math.round(effectiveTotalEur * 100) / 100,
+          email: customerEmail || undefined,
+          details: details ?? {},
+          items: orderLines,
+          certificate_orders: certificateOrders.map((o) => ({
+            certificates: o.certificates.map((c) => ({ slug: c.slug, apostille: !!c.apostille })),
+            urgent_delivery: !!o.urgentDelivery,
+            courier_delivery: !!o.courierDelivery,
+          })),
+          bundle_tiers: bundleOrders.map((b) => b.tier),
+        },
+      });
+      if (orderErr || !placed?.order_id) {
+        let reason = '';
+        try { reason = (await (orderErr as any)?.context?.json?.())?.error ?? ''; } catch { /* no readable reason */ }
+        throw new Error(typeof reason === 'string' && reason ? reason : 'We could not place your order. Please try again.');
+      }
 
       const successData = {
         orderRef,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isVatExempt } from './vat';
-import { parseVat, readViesAnswer } from '../../supabase/functions/validate-vat/vat';
+import { parseVat, readViesAnswer } from '../../supabase/functions/_shared/vat';
 
 describe('VAT exemption at checkout', () => {
   it('charges VAT to an EU business until its VAT number is confirmed', () => {
