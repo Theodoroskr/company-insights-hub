@@ -37,3 +37,6 @@
 - [ ] Cyprus site removes VAT for Cyprus businesses with a confirmed VAT number; confirm with the accountant whether domestic sales should keep VAT — waiting on user.
 - [ ] Clear the 5 unsent, 3 failed and 11 unscreened test order lines — waiting on user's choice (close as tests / deliver).
 - [ ] Remove unused payment functions and unrouted legacy pages — waiting on user go-ahead.
+
+- [x] End-to-end guest checkout test (30 Dec): search → company → order window → cart → details → payment on Global, Cyprus and phone size; test card payment and report delivery; all totals matched the server. Test orders removed.
+- [ ] Found in that test, waiting on user go-ahead: guests get no email or download link after paying; UK report PDF is an unformatted field dump; paid "Urgent" is saved and sent to the supplier as Normal; same certificate costs €87.60 from a company page but €95.20 from the Certificates page; details-step summary keeps VAT after exemption; Terms link at checkout is a 404; dead screening tick on the UK + AML report in the cart; order window shows certificates at €40 but adds €80; invalid email only refused at payment; screening text mentions shareholders.
