@@ -120,21 +120,6 @@ export default function CompanyProfilePage() {
         );
       }
 
-      // Find affiliated companies by matching director / officer / PSC names
-      const directors: DirectorEntry[] = Array.isArray(comp.directors_json) ? comp.directors_json : [];
-      const namePool = new Set<string>();
-      for (const d of directors) {
-        if (d?.name) namePool.add(d.name.toUpperCase().trim());
-      }
-      // Also harvest from cached UK CH bundle (officers + psc on raw_source_json)
-      const raw = (comp.raw_source_json ?? null) as { officers?: Array<{ name?: string }>; psc?: Array<{ name?: string }> } | null;
-      if (Array.isArray(raw?.officers)) {
-        for (const o of raw!.officers) if (o?.name) namePool.add(o.name.toUpperCase().trim());
-      }
-      if (Array.isArray(raw?.psc)) {
-        for (const p of raw!.psc) if (p?.name) namePool.add(p.name.toUpperCase().trim());
-      }
-
       const matches: Array<Company & { _sharedNames?: string[]; _relationship?: string }> = [];
 
       // 1. Corporate parents / beneficial owners declared as PSC at Companies House
@@ -149,7 +134,7 @@ export default function CompanyProfilePage() {
           if (parentIds.length > 0) {
             const { data: parentRows } = await supabase
               .from('companies')
-              .select('id, name, slug, reg_no, status, country_code, icg_code, directors_json, raw_source_json, tenant_id, vat_no, legal_form, registered_address, cached_at, meta_title, meta_description')
+              .select('id, name, slug, reg_no, status, country_code, icg_code, tenant_id, vat_no, legal_form, cached_at, meta_title, meta_description')
               .in('id', parentIds);
             for (const row of (parentRows ?? []) as unknown as Company[]) {
               const entry = corporates.find((c) => c.companyId === row.id);
@@ -170,38 +155,10 @@ export default function CompanyProfilePage() {
         }
       }
 
-      // 2. Companies sharing directors, officers or beneficial owners
-      if (namePool.size > 0) {
-        // Pull a generous candidate set from the same tenant (cached_at desc)
-        const { data: affData } = await supabase
-          .from('companies')
-          .select('id, name, slug, reg_no, status, country_code, icg_code, directors_json, raw_source_json, tenant_id, vat_no, legal_form, registered_address, cached_at, meta_title, meta_description')
-          .eq('tenant_id', tenant!.id)
-          .neq('id', comp.id)
-          .or('directors_json.not.is.null,raw_source_json.not.is.null')
-          .order('cached_at', { ascending: false })
-          .limit(300);
-
-        if (affData) {
-          for (const c of affData as unknown as Company[]) {
-            if (matches.some((m) => m.id === c.id)) continue;
-            const theirNames = new Set<string>();
-            const theirDirectors: DirectorEntry[] = Array.isArray(c.directors_json) ? c.directors_json : [];
-            for (const d of theirDirectors) if (d?.name) theirNames.add(d.name.toUpperCase().trim());
-            const theirRaw = (c.raw_source_json ?? null) as { officers?: Array<{ name?: string }>; psc?: Array<{ name?: string }> } | null;
-            if (Array.isArray(theirRaw?.officers)) {
-              for (const o of theirRaw!.officers) if (o?.name) theirNames.add(o.name.toUpperCase().trim());
-            }
-            if (Array.isArray(theirRaw?.psc)) {
-              for (const p of theirRaw!.psc) if (p?.name) theirNames.add(p.name.toUpperCase().trim());
-            }
-            const shared: string[] = [];
-            for (const n of theirNames) if (namePool.has(n)) shared.push(n);
-            if (shared.length > 0) {
-              matches.push({ ...c, _sharedNames: shared });
-            }
-          }
-        }
+      // 2. Companies sharing directors, officers or beneficial owners. The matching is done
+      // by the company service, so people's full names only reach buyers of a report.
+      for (const aff of (efData.affiliates ?? []) as Array<Company & { _sharedNames?: string[] }>) {
+        if (!matches.some((m) => m.id === aff.id)) matches.push(aff);
       }
 
       setAffiliated(matches.slice(0, 25));
@@ -1125,7 +1082,7 @@ export default function CompanyProfilePage() {
                 >
                   Search other companies in the {company.name.split(/\s+/)[0]} group →
                 </Link>
-                {Array.isArray(company.directors_json) && company.directors_json.length > 0 && (
+                {isUnlocked && Array.isArray(company.directors_json) && company.directors_json.length > 0 && (
                   <Link
                     to={`/company/search?q=${encodeURIComponent(company.directors_json[0].name)}`}
                     className="inline-block text-sm hover:underline"

@@ -120,6 +120,13 @@
       "when": 1798645932770,
       "tag": "0016_security_self_dealing_and_free_credit",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798646414940,
+      "tag": "0017_companies_paid_columns_not_public",
+      "breakpoints": true
     }
   ]
 }

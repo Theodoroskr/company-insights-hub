@@ -1,11 +1,15 @@
 // ============================================================
 // Edge Function: get-company
 // Returns a company by slug with stale-while-revalidate logic.
+// Visitors get the record without paid details (address, full names, raw registry
+// data); buyers of a report for this company, staff and backend calls get it in full.
 // Now also fetches director/secretary names from /information.
 // ============================================================
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { getCallerUser, hasReportAccess, isServiceCall } from '../_shared/order-auth.ts';
+import { maskName, personNames, redactCompany } from '../_shared/company-redact.ts';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -160,6 +164,44 @@ serve(async (req) => {
       });
     }
 
+    // What this caller may see. Only a delivered, unexpired report (or staff) unlocks paid details.
+    const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    let entitled = isServiceCall(req);
+    if (!entitled) {
+      const uid = await getCallerUser(req, sb);
+      if (uid) {
+        const { data: staff } = await sb.rpc('is_staff', { _user_id: uid });
+        entitled = staff === true || (await hasReportAccess(sb, uid, [company.id]));
+      }
+    }
+
+    // Companies on the visitor's site that share a director, officer or owner.
+    // Matching runs here so the names of people never have to reach the browser.
+    async function affiliatesOf(full: Record<string, any>) {
+      const pool = personNames(full);
+      if (!pool.size || !UUID.test(tenantId)) return [];
+      const { data: rows } = await sb.from('companies')
+        .select('id, name, slug, reg_no, status, country_code, icg_code, tenant_id, legal_form, directors_json, raw_source_json')
+        .eq('tenant_id', tenantId).neq('id', full.id)
+        .or('directors_json.not.is.null,raw_source_json.not.is.null')
+        .order('cached_at', { ascending: false }).limit(300);
+      const out: Array<Record<string, unknown>> = [];
+      for (const row of rows ?? []) {
+        const shared = [...personNames(row)].filter((n) => pool.has(n));
+        if (!shared.length) continue;
+        const { directors_json: _d, raw_source_json: _r, ...basic } = row;
+        out.push({ ...basic, _sharedNames: entitled ? shared : shared.map(maskName) });
+        if (out.length >= 25) break;
+      }
+      return out;
+    }
+
+    async function present(full: Record<string, any>, source: string) {
+      let affiliates: Array<Record<string, unknown>> = [];
+      try { affiliates = await affiliatesOf(full); } catch (err) { console.error('[get-company] affiliates failed:', err); }
+      return { company: entitled ? full : redactCompany(full), source, unlocked: entitled, affiliates };
+    }
+
     // ── 2. Check freshness ────────────────────────────────
     const cachedAt = company.cached_at ? new Date(company.cached_at) : null;
     const isStale =
@@ -169,7 +211,7 @@ serve(async (req) => {
     const needsDirectors = !company.directors_json || (Array.isArray(company.directors_json) && company.directors_json.length === 0);
 
     if (!isStale && !needsDirectors) {
-      return new Response(JSON.stringify({ company, source: 'cache' }), {
+      return new Response(JSON.stringify(await present(company, 'cache')), {
         headers: { ...CORS, 'Content-Type': 'application/json' },
       });
     }
@@ -238,7 +280,7 @@ serve(async (req) => {
             .maybeSingle();
 
           if (refreshed) {
-            return new Response(JSON.stringify({ company: refreshed, source: 'refreshed' }), {
+            return new Response(JSON.stringify(await present(refreshed, 'refreshed')), {
               headers: { ...CORS, 'Content-Type': 'application/json' },
             });
           }
@@ -247,7 +289,7 @@ serve(async (req) => {
         console.error('[get-company] CH UK refresh failed:', err);
       }
 
-      return new Response(JSON.stringify({ company, source: 'cache' }), {
+      return new Response(JSON.stringify(await present(company, 'cache')), {
         headers: { ...CORS, 'Content-Type': 'application/json' },
       });
     }
@@ -311,7 +353,7 @@ serve(async (req) => {
         .maybeSingle();
 
       if (refreshed) {
-        return new Response(JSON.stringify({ company: refreshed, source: 'refreshed' }), {
+        return new Response(JSON.stringify(await present(refreshed, 'refreshed')), {
           headers: { ...CORS, 'Content-Type': 'application/json' },
         });
       }
@@ -319,7 +361,7 @@ serve(async (req) => {
       // Refresh failed — return stale data
     }
 
-    return new Response(JSON.stringify({ company, source: 'cache' }), {
+    return new Response(JSON.stringify(await present(company, 'cache')), {
       headers: { ...CORS, 'Content-Type': 'application/json' },
     });
   } catch (err: unknown) {
