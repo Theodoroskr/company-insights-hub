@@ -99,6 +99,13 @@
       "when": 1798623309698,
       "tag": "0013_orders_priced_by_server_only",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798623536326,
+      "tag": "0014_orders_no_direct_inserts",
+      "breakpoints": true
     }
   ]
 }
