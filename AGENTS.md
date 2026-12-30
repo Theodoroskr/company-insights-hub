@@ -35,5 +35,5 @@ Technical rules for this project.
 - Checkout VAT exemption is decided only by `isVatExempt` in `src/lib/vat.ts`; EU VAT numbers are confirmed by the public `validate-vat` function (VIES, answers valid/invalid/unavailable only) — anything but a clear "valid" keeps VAT. Customers close their own unpaid orders only via `cancel_unpaid_order` — orders are never client-writable.
 - Guests use `/order/:token` via `guest-order` keyed by `orders.access_token` (from `checkout-status`); never account orders; no email promises without an email domain.
 - Certificate VAT skips the registry fee on both routes; `lineSpeed` sets supplier speed; UK PDFs use `buildUkSections`.
-- Staff cannot act on their own orders, lines, billing account, invoices or wallet unless `super_admin`; product-price editors cannot check out (`place-order`); `pricing_settings` is super-admin-only; `screening_results` has no client INSERT; `purchase_credit_bundle` is service-role-only.
-- `GatedContent` renders nothing while locked; `recommend-report` needs sign-in; `has_role`/`is_staff`/`has_permission` answer only for the caller or backend; triggers guard invoice edits and order cancellation; visitors read only active products/tenants.
+- Staff cannot act on their own orders, billing, invoices or wallet unless `super_admin`; price editors cannot check out; `pricing_settings` super-admin-only; `purchase_credit_bundle` service-role-only.
+- `GatedContent` renders nothing while locked; role helpers answer only for the caller or backend; triggers guard invoice edits and order cancels.
