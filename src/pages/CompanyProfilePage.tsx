@@ -1,4 +1,5 @@
 import { sampleReportUrl } from '../lib/sampleReport';
+import { wasRegistryRefreshedToday } from '../lib/registryRefresh';
 import Api4AllReportPanel from '../components/report/Api4AllReportPanel';
 import { isApi4AllBundle, normalizeApi4AllReport } from '../lib/api4all/normalize';
 import { formatDelivery } from '@/lib/delivery';
@@ -549,14 +550,14 @@ export default function CompanyProfilePage() {
               <p className="text-xs mt-3" style={{ color: 'var(--text-muted)' }}>
                 Last registry refresh:{' '}
                 <span className="font-mono tabular-nums">{formatDate(company.cached_at)}</span>{' '}
-                <button
+                {!wasRegistryRefreshedToday(company.cached_at) && <button
                   className="ml-1 hover:underline disabled:opacity-50"
                   style={{ color: 'var(--brand-accent)' }}
                   onClick={handleFreshDataRequest}
                   disabled={isRefreshing}
                 >
                   {isRefreshing ? 'Refreshing…' : 'Request fresh data →'}
-                </button>
+                </button>}
               </p>
             </div>
 
