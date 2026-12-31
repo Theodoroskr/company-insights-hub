@@ -58,11 +58,12 @@ describe('registry search recovery', () => {
   it('rejects results from an unselected country', () => {
     expect(() => parseSearchResults('{"results":[{"code":"1","name":"Acme","country":"GB"}]}', 'CY')).toThrow();
   });
-  it('reuses public saved matches across sites but only within the selected country', () => {
-    const builder: any = {};
-    for (const method of ['from', 'select', 'eq', 'or', 'order', 'limit']) builder[method] = vi.fn(() => builder);
+  it('uses the public saved-search function without requesting private company fields', () => {
+    const builder: any = { rpc: vi.fn(() => builder) };
     savedCompaniesQuery(builder, 'cy', 'softbot');
-    expect(builder.eq.mock.calls).toEqual([['country_code', 'CY']]);
-    expect(builder.or).toHaveBeenCalledWith('name.ilike.%softbot%,reg_no.ilike.%softbot%,raw_source_json->>name_latin.ilike.%softbot%');
+    expect(builder.rpc).toHaveBeenCalledWith('search_saved_companies', {
+      search_country: 'CY',
+      search_query: 'softbot',
+    });
   });
 });

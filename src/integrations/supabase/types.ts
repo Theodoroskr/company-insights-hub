@@ -1544,6 +1544,22 @@ export type Database = {
         Args: { _company: string; _spend: number; _vat: string }
         Returns: undefined
       }
+      search_saved_companies: {
+        Args: { search_country: string; search_query: string }
+        Returns: {
+          cached_at: string
+          country_code: string
+          icg_code: string
+          id: string
+          legal_form: string
+          name: string
+          name_latin: string
+          reg_no: string
+          slug: string
+          status: string
+          vat_no: string
+        }[]
+      }
       settle_card_order: {
         Args: { _order_id: string; _payment_intent_id: string }
         Returns: boolean

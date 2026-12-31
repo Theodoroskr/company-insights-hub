@@ -1,6 +1,4 @@
 // Kept independent of Deno so recovery rules can be regression-tested.
-export const COMPANY_FIELDS = 'id, icg_code, name, reg_no, vat_no, status, country_code, slug, cached_at, legal_form, name_latin:raw_source_json->>name_latin';
-
 export function normalizeTenantId(value?: string): string {
   return value && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value) ? value : '';
 }
@@ -48,10 +46,10 @@ export function parseSearchResults(text: string, country: string): Array<Record<
   });
 }
 
-// The caller uses an anonymous client: public RLS excludes inactive tenants.
+// The database function applies active-site visibility and returns no private columns.
 export function savedCompaniesQuery(client: any, country: string, query: string) {
-  return client.from('companies').select(COMPANY_FIELDS)
-    .eq('country_code', country.toUpperCase())
-    .or(`name.ilike.%${query}%,reg_no.ilike.%${query}%,raw_source_json->>name_latin.ilike.%${query}%`)
-    .order('name').order('id').limit(10);
+  return client.rpc('search_saved_companies', {
+    search_country: country.toUpperCase(),
+    search_query: query,
+  });
 }

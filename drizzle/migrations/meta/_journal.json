@@ -134,6 +134,13 @@
       "when": 1798647030234,
       "tag": "0018_security_role_checks_and_record_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798725784283,
+      "tag": "0019_search_saved_companies",
+      "breakpoints": true
     }
   ]
 }

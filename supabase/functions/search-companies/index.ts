@@ -213,7 +213,7 @@ Deno.serve(async (req) => {
       if (!site) tenantId = '';
     }
 
-    // Read public company metadata through public RLS, regardless of which site saved it.
+    // Read only public company metadata through the saved-search function, regardless of which site saved it.
     const publicClient = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_ANON_KEY') ?? '', { auth: { persistSession: false } });
     const { data: saved, error: cacheError } = await savedCompaniesQuery(publicClient, country, safeFilter(q));
     if (cacheError) console.error('[search-companies] public cache read failed', { country, code: cacheError.code });
