@@ -280,8 +280,15 @@ export default function UKComplianceScreeningPanel({ orderItemId, isEnhanced, on
         </span>
       </div>
 
-      <p className="text-[11px] mb-4" style={{ color: 'var(--text-muted)' }}>
-        Screened on {formatStamp(result.screened_at)}
+      <p className="text-xs leading-relaxed mb-4" style={{ color: 'var(--text-muted)' }}>
+        {['clear', 'review', 'hit'].includes(result.overall_status) ? (
+          <>
+            One-time screening completed on {formatStamp(result.screened_at)}.
+            {' '}These results are a snapshot from that date and do not refresh automatically.
+          </>
+        ) : (
+          <>Last screening attempt: {formatStamp(result.screened_at)}</>
+        )}
       </p>
 
       <ScreenedEntities
