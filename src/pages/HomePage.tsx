@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState as useStateReact } from 'react';
+import React, { useEffect, useState as useStateReact } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { FileCheck, Briefcase, FileText, Map as MapIcon, Building2, Users, Search, ClipboardList, Download, ArrowRight } from 'lucide-react';
@@ -17,33 +17,6 @@ import { supabase } from '../lib/supabase';
 import type { Product } from '../types/database';
 import { useState } from 'react';
 import { getCoverageSummary } from '../lib/coverage';
-
-
-function useScrollReveal() {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          el.style.opacity = '1';
-          el.style.transform = 'translateY(0)';
-          el.style.filter = 'blur(0px)';
-          observer.disconnect();
-        }
-      },
-      { threshold: 0.15 }
-    );
-    el.style.opacity = '0';
-    el.style.transform = 'translateY(20px)';
-    el.style.filter = 'blur(4px)';
-    el.style.transition = 'opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1), transform 0.6s cubic-bezier(0.16, 1, 0.3, 1), filter 0.6s cubic-bezier(0.16, 1, 0.3, 1)';
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-  return ref;
-}
 
 export default function HomePage() {
   const { tenant, isLoading: tenantLoading } = useTenant();
@@ -92,10 +65,6 @@ export default function HomePage() {
         setProductsLoading(false);
       });
   }, [tenant]);
-
-  // Scroll reveal refs
-  const productsRef = useScrollReveal();
-  const howItWorksRef = useScrollReveal();
 
   return (
     <PageLayout>
@@ -336,7 +305,7 @@ export default function HomePage() {
       {/* ═══════════════════════════════════════════════════
           SECTION 3 — OUR PRODUCTS & SERVICES (unified)
       ═══════════════════════════════════════════════════ */}
-      <section ref={productsRef} className="py-16 px-4" style={{ backgroundColor: '#fff' }}>
+      <section className="py-16 px-4" style={{ backgroundColor: '#fff' }}>
         <div className="max-w-6xl mx-auto">
           <div className="text-center mb-12">
             <h2
@@ -375,8 +344,8 @@ export default function HomePage() {
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-14">
-              {products.map((product, i) => (
-                <ProductCard key={product.id} product={product} delay={i * 80} />
+              {products.map((product) => (
+                <ProductCard key={product.id} product={product} />
               ))}
             </div>
           )}
@@ -458,7 +427,6 @@ export default function HomePage() {
           SECTION 4 — HOW IT WORKS
       ═══════════════════════════════════════════════════ */}
       <section
-        ref={howItWorksRef}
         className="py-16 px-4 text-center"
         style={{ backgroundColor: 'var(--bg-subtle)' }}
       >
@@ -529,36 +497,9 @@ export default function HomePage() {
 
 // ── Product Card sub-component ──────────────────────────────
 
-function ProductCard({ product, delay }: { product: Product; delay: number }) {
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setTimeout(() => {
-            el.style.opacity = '1';
-            el.style.transform = 'translateY(0)';
-            el.style.filter = 'blur(0px)';
-          }, delay);
-          observer.disconnect();
-        }
-      },
-      { threshold: 0.1 }
-    );
-    el.style.opacity = '0';
-    el.style.transform = 'translateY(20px)';
-    el.style.filter = 'blur(4px)';
-    el.style.transition = 'opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1), transform 0.6s cubic-bezier(0.16, 1, 0.3, 1), filter 0.6s cubic-bezier(0.16, 1, 0.3, 1)';
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [delay]);
-
+function ProductCard({ product }: { product: Product }) {
   return (
     <div
-      ref={ref}
       className="rounded-lg border p-6 flex flex-col group transition-all duration-200"
       style={{
         backgroundColor: '#fff',
