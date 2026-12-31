@@ -46,6 +46,12 @@ export function parseSearchResults(text: string, country: string): Array<Record<
   });
 }
 
+// A prefix-only Greek registry response must not erase saved substring/Latin matches.
+export function emptyRegistrySearchResponse(country: string, saved: Array<Record<string, unknown>>, headers: HeadersInit): Response {
+  const results = country.toLowerCase() === 'gr' ? saved : [];
+  return new Response(JSON.stringify({ results, count: results.length, source: results.length ? 'cache' : 'api4all' }), { headers });
+}
+
 // The database function applies active-site visibility and returns no private columns.
 export function savedCompaniesQuery(client: any, country: string, query: string) {
   return client.rpc('search_saved_companies', {

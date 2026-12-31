@@ -1,7 +1,17 @@
 import { describe, it, expect, vi } from 'vitest';
-import { normalizeTenantId, searchWithTokenRetry, parseSearchResults, savedCompaniesQuery, unavailableSearchResponse } from '../../supabase/functions/search-companies/searchSupport';
+import { emptyRegistrySearchResponse, normalizeTenantId, searchWithTokenRetry, parseSearchResults, savedCompaniesQuery, unavailableSearchResponse } from '../../supabase/functions/search-companies/searchSupport';
 
 describe('registry search recovery', () => {
+  it('keeps saved Greek Latin-name matches when a live prefix search returns no matches', async () => {
+    const saved = [{ id: 'marinopoulos', country_code: 'GR', name: 'ΚΑΡΦΟΥΡ ΜΑΡΙΝΟΠΟΥΛΟΣ', cached_at: '2020-01-01' }];
+    expect(await emptyRegistrySearchResponse('GR', saved, {}).json()).toEqual({ results: saved, count: 1, source: 'cache' });
+  });
+  it('keeps successful no-match responses for other countries unchanged', async () => {
+    expect(await emptyRegistrySearchResponse('cy', [{ id: 'old' }], {}).json()).toEqual({ results: [], count: 0, source: 'api4all' });
+  });
+  it('does not invent Greek results when neither source has a match', async () => {
+    expect(await emptyRegistrySearchResponse('gr', [], {}).json()).toEqual({ results: [], count: 0, source: 'api4all' });
+  });
   it('retries a timed-out registry once without refreshing the shared token', async () => {
     const tokens = vi.fn(async () => 'cached');
     const search = vi.fn().mockRejectedValueOnce(new DOMException('Signal timed out.', 'TimeoutError')).mockResolvedValueOnce(new Response('{"results":[]}'));

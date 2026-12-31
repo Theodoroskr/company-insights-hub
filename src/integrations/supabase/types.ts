@@ -1522,6 +1522,7 @@ export type Database = {
         }[]
       }
       get_my_role: { Args: Record<PropertyKey, never>; Returns: string }
+      greek_search_text: { Args: { value: string }; Returns: string }
       has_permission: {
         Args: { _need_edit?: boolean; _section: string; _user_id: string }
         Returns: boolean

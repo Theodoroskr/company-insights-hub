@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Greece search: homepage/full-search hint and Latin-letter matching for saved Greek names; Marinopoulos checked on desktop/mobile; Greek spelling, registration numbers and country scope verified; 23 search tests passed.
+
 - [x] SEO review: verified corrected contact details and factual homepage coverage; Google Search Console connected, live ownership verified, property added and sitemap submitted; both findings marked fixed.
 
 - [x] Handle registry timeouts with one retry and a non-crashing unavailable outcome; verified live four-country ICAP search, partial-results retry and homepage outage message; 20 tests passed. Profile refresh and both staff health screens checked in code.

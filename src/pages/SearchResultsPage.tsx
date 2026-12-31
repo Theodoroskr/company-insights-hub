@@ -10,6 +10,7 @@ import StatusBadge from '../components/ui/StatusBadge';
 import LoadingSkeleton from '../components/ui/LoadingSkeleton';
 import EmptyState from '../components/ui/EmptyState';
 import InvestigationRequest from '../components/search/InvestigationRequest';
+import GreeceSearchHint from '../components/search/GreeceSearchHint';
 import { useTenant } from '../lib/tenant.tsx';
 import { useCountries } from '../lib/countries';
 import { supabase } from '@/integrations/supabase/client';
@@ -250,6 +251,7 @@ export default function SearchResultsPage() {
               </div>
 
               <div className="mt-5">
+                <GreeceSearchHint countries={selectedCountries} />
                 {isGlobal ? (
                   <>
                     <Label htmlFor="search-country" className="text-sm font-medium">Country</Label>

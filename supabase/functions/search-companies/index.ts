@@ -7,7 +7,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 
 import { corsHeaders as CORS } from 'npm:@supabase/supabase-js@2/cors';
 import { z } from 'npm:zod@3';
-import { normalizeTenantId, parseSearchResults, savedCompaniesQuery, searchWithTokenRetry, unavailableSearchResponse } from './searchSupport.ts';
+import { emptyRegistrySearchResponse, normalizeTenantId, parseSearchResults, savedCompaniesQuery, searchWithTokenRetry, unavailableSearchResponse } from './searchSupport.ts';
 
 const API_BASE = 'https://v3.api4all.io/a4a/3.0/api';
 
@@ -268,10 +268,7 @@ Deno.serve(async (req) => {
     }
 
     if (rawResults.length === 0) {
-      return new Response(
-        JSON.stringify({ results: [], count: 0, source: 'api4all' }),
-        { headers: { ...CORS, 'Content-Type': 'application/json' } }
-      );
+      return emptyRegistrySearchResponse(country, saved ?? [], { ...CORS, 'Content-Type': 'application/json' });
     }
 
     // ── 4. Upsert into companies table ──────────────────────

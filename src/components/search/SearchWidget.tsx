@@ -8,6 +8,7 @@ import { useCountries } from '../../lib/countries';
 import StatusBadge from '../ui/StatusBadge';
 import { Button } from '@/components/ui/button';
 import { resolveSearchCountries } from '@/lib/searchCountries';
+import GreeceSearchHint from './GreeceSearchHint';
 import type { Company, Country } from '../../types/database';
 
 // ── Highlight matching characters inside a label ──
@@ -555,6 +556,7 @@ export default function SearchWidget({
       </div>
 
       {/* Hint for global tenant when no country picked */}
+      <GreeceSearchHint countries={activeCountryCode ? [activeCountryCode] : []} inverse={isHero} />
       {isGlobal && !selectedCountry && query.trim().length > 0 && (
         <p
           className={`text-xs mt-2 ${isHero ? 'text-center' : 'text-left'}`}
