@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Clarify screening name matches, distinguish other watchlists, and show saved hit details; desktop/mobile simulated-result checks and four classification tests passed.
+
 - [x] Greece search: homepage/full-search hint and Latin-letter matching for saved Greek names; Marinopoulos checked on desktop/mobile; Greek spelling, registration numbers and country scope verified; 23 search tests passed.
 
 - [x] SEO review: verified corrected contact details and factual homepage coverage; Google Search Console connected, live ownership verified, property added and sitemap submitted; both findings marked fixed.

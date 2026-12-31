@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ShieldCheck, ShieldAlert, ShieldX, ChevronDown, ChevronUp, Loader2, Building2, User, Users } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { matchScoreLabel, nameMatchLabel, sourceGroups } from '@/lib/screeningPresentation';
 
 interface Props {
   orderItemId: string;
@@ -37,12 +39,13 @@ interface Hit {
   match_strength: string | null;
   source_lists: string[] | null;
   share_url: string | null;
+  raw_match?: { name?: string; score?: number; types?: string[]; match_status?: string } | null;
 }
 
 const STATUS_META: Record<Status, { color: string; bg: string; label: string; Icon: typeof ShieldCheck }> = {
   clear: { color: 'var(--risk-low)', bg: 'var(--risk-low-bg)', label: 'Clear', Icon: ShieldCheck },
   review: { color: 'var(--risk-medium)', bg: 'var(--risk-medium-bg)', label: 'Review Required', Icon: ShieldAlert },
-  hit: { color: 'var(--risk-high)', bg: 'var(--risk-high-bg)', label: 'Sanctions Match', Icon: ShieldX },
+  hit: { color: 'var(--risk-high)', bg: 'var(--risk-high-bg)', label: 'Potential Match — Review Required', Icon: ShieldAlert },
   pending: { color: 'var(--text-muted)', bg: 'var(--bg-subtle)', label: 'Screening…', Icon: Loader2 },
   error: { color: 'var(--risk-high)', bg: 'var(--risk-high-bg)', label: 'Screening Failed', Icon: ShieldX },
 };
@@ -233,11 +236,13 @@ export default function UKComplianceScreeningPanel({ orderItemId, isEnhanced, on
 
   // Adverse media is intentionally excluded — high-noise, low-signal for compliance files.
   const sanctionHits = hits.filter((h) => h.hit_type === 'sanction');
+  const majorSanctionHits = sanctionHits.filter((h) => sourceGroups(h.source_lists).major.length > 0);
+  const otherWatchlistHits = sanctionHits.filter((h) => sourceGroups(h.source_lists).major.length === 0);
   const pepHits = hits.filter((h) => h.hit_type === 'pep');
   const enforcementHits = hits.filter((h) => h.hit_type === 'warning' || h.hit_type === 'fitness-probity');
 
   const verdict: Status =
-    sanctionHits.length > 0 ? 'hit' : pepHits.length + enforcementHits.length > 0 ? 'review' : 'clear';
+    majorSanctionHits.length > 0 ? 'hit' : otherWatchlistHits.length + pepHits.length + enforcementHits.length > 0 ? 'review' : 'clear';
   const meta = STATUS_META[verdict];
   const Icon = meta.Icon;
 
@@ -276,7 +281,7 @@ export default function UKComplianceScreeningPanel({ orderItemId, isEnhanced, on
           style={{ backgroundColor: meta.bg, color: meta.color }}
         >
           <span className="inline-block w-2 h-2 rounded-full" style={{ backgroundColor: meta.color }} />
-          {verdict === 'clear' ? 'Verified Clear' : meta.label}
+          {verdict === 'clear' ? 'No matches found' : 'Potential Match — Review Required'}
         </span>
       </div>
 
@@ -299,16 +304,24 @@ export default function UKComplianceScreeningPanel({ orderItemId, isEnhanced, on
 
       {/* 1. Sanctions */}
       <Section title="Sanctions Screening" subtitle="OFAC · UK OFSI · EU Consolidated · UN · SECO">
-        {sanctionHits.length === 0 ? (
-          <ClearSeal text="No sanctions matches found on any screened entity." />
+        {majorSanctionHits.length === 0 ? (
+          <ClearSeal text="No potential matches returned from the major sanctions lists shown above." />
         ) : (
           <div className="space-y-2">
-            {sanctionHits.map((h) => (
+            {majorSanctionHits.map((h) => (
               <HitRow key={h.id} hit={h} tone="hit" />
             ))}
           </div>
         )}
       </Section>
+
+      {otherWatchlistHits.length > 0 && (
+        <Section title="Other Watchlists & Advisories — Review Required" subtitle="Includes sources such as Ukraine NACP; these are not the major sanctions lists shown above.">
+          <div className="space-y-2">
+            {otherWatchlistHits.map((h) => <HitRow key={h.id} hit={h} tone="review" otherWatchlist />)}
+          </div>
+        </Section>
+      )}
 
       {/* 2. PEP */}
       <Section title="Politically Exposed Persons (PEP)" subtitle="Directors, officers and persons with significant control">
@@ -348,11 +361,16 @@ export default function UKComplianceScreeningPanel({ orderItemId, isEnhanced, on
                       color: isPep ? '#fff' : 'var(--risk-low)',
                     }}
                   >
-                    {isPep ? 'PEP identified' : 'No PEP records'}
+                    {isPep ? 'Possible PEP match' : 'No PEP records'}
                   </span>
                 </div>
               );
             })}
+          </div>
+        )}
+        {pepHits.length > 0 && (
+          <div className="space-y-2 mt-2">
+            {pepHits.map((h) => <HitRow key={h.id} hit={h} tone="review" />)}
           </div>
         )}
       </Section>
@@ -430,8 +448,11 @@ function ClearSeal({ text }: { text: string }) {
   );
 }
 
-function HitRow({ hit, tone }: { hit: Hit; tone: Status }) {
+function HitRow({ hit, tone, otherWatchlist = false }: { hit: Hit; tone: Status; otherWatchlist?: boolean }) {
   const tm = STATUS_META[tone];
+  const [open, setOpen] = useState(false);
+  const groups = sourceGroups(hit.source_lists);
+  const score = matchScoreLabel(hit.raw_match?.score);
   return (
     <div className="rounded-md border p-3" style={{ borderColor: tm.color, backgroundColor: tm.bg }}>
       <div className="flex items-center gap-2 flex-wrap">
@@ -442,17 +463,43 @@ function HitRow({ hit, tone }: { hit: Hit; tone: Status }) {
           </span>
         )}
         <span className="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded font-semibold" style={{ backgroundColor: tm.color, color: '#fff' }}>
-          {HIT_TYPE_LABEL[hit.hit_type] ?? hit.hit_type}
+          {otherWatchlist ? 'Watchlist / advisory' : HIT_TYPE_LABEL[hit.hit_type] ?? hit.hit_type}
         </span>
         {hit.match_strength && (
           <span className="text-[10px] uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
-            {hit.match_strength} match
+            {nameMatchLabel(hit.match_strength)}
           </span>
         )}
       </div>
       {hit.source_lists && hit.source_lists.length > 0 && (
         <p className="text-xs mt-1" style={{ color: 'var(--text-body)' }}>{formatSources(hit.source_lists)}</p>
       )}
+      <p className="text-xs leading-relaxed mt-2" style={{ color: 'var(--text-body)' }}>
+        Possible name match only — further investigation required before taking action. Screening searches by name;
+        it does not verify identity using date of birth, nationality or ID numbers.
+      </p>
+      <Collapsible open={open} onOpenChange={setOpen}>
+        <CollapsibleTrigger className="inline-flex items-center gap-1 text-xs font-semibold mt-2" style={{ color: 'var(--brand-primary)' }}>
+          {open ? 'Hide details' : 'Show details'}
+          {open ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <dl className="text-xs space-y-2 border-t mt-3 pt-3 break-words" style={{ borderColor: 'var(--bg-border)', color: 'var(--text-body)' }}>
+            <div><dt className="font-semibold">Screened name</dt><dd>{hit.entity_name}</dd></div>
+            <div><dt className="font-semibold">Matched name on source record</dt><dd>{hit.raw_match?.name || 'Not provided in saved result'}</dd></div>
+            <div><dt className="font-semibold">Name match strength</dt><dd>{nameMatchLabel(hit.match_strength)}</dd></div>
+            {score && <div><dt className="font-semibold">Name similarity score</dt><dd>{score}</dd></div>}
+            <div><dt className="font-semibold">Supplier category</dt><dd>{HIT_TYPE_LABEL[hit.hit_type] ?? hit.hit_type} (source classification, not identity confirmation)</dd></div>
+            {(hit.hit_type === 'sanction' ? [
+              { label: 'Major sanctions sources', sources: groups.major },
+              { label: 'Other watchlist / advisory sources', sources: groups.other },
+            ] : [{ label: 'All source lists', sources: hit.source_lists ?? [] }]).map(({ label, sources }) => (
+              <div key={label}><dt className="font-semibold">{label}</dt><dd>{sources.length ? <ul className="list-disc pl-4">{sources.map((s) => <li key={s}>{prettySource(s)}</li>)}</ul> : 'None provided in saved result'}</dd></div>
+            ))}
+            <div><dt className="font-semibold">Identity checks required</dt><dd>Compare date of birth, nationality and identification details with the original source. These identity details are not provided in this saved match.</dd></div>
+          </dl>
+        </CollapsibleContent>
+      </Collapsible>
     </div>
   );
 }
